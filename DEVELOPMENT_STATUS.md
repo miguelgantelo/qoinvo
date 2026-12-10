@@ -47,23 +47,24 @@ Nothing.
 ## Editor, project, debug and AI limits
 - Edits are inline `!important` styles on one element; the saved rule may match more elements,
   and a stronger rule can still win after saving.
-- Vite source mapping (`data-vite-dev-id`) and Vite CSS module names are implemented but were
-  not tested against a running Vite project.
+- Saving to source was tested against a real Vite dev server (plain CSS, `tests/e2e/realworld.spec.ts`).
+  Vite CSS module names and `data-vite-dev-id` mapping were not.
 - A rule is written only if exactly one rule in the file has that selector and media query.
 - Command runner uses pipes, not a PTY: full-screen or prompt-heavy tools will not work.
 - Console, network and diagnostics cover the tab, not device viewports.
 - The AI assistant was tested only against a local fake server; no real model was called.
   Replies are not streamed and there is no conversation history.
-- `npm run package` (AppImage) was not run; only the unpacked build was made and started.
-- `npm audit`: no issues in production dependencies; 12 in build/dev tooling (11 moderate, 1 high).
+- `npm run package` builds the AppImage and tar.gz (0.2.0) on Linux; the AppImage starts and stays up. Windows and macOS installers were never built or run.
+- `npm audit`: 0 in production dependencies. 12 remain in electron-builder's tooling (`tar`, `minimatch`, `glob`); the only fix is a downgrade to electron-builder 24. They matter only when packaging untrusted archives.
 
 ## Known limitations
-- All permission requests (camera, location, notifications) are denied; no prompt UI.
-- Session restore keeps tab URLs only, not history or scroll position.
-- No handling of crashed pages, no download UI, no favicons, tabs do not scroll when many.
-- Renderer CSP allows inline scripts (needed by the Vite dev server); tighten for packaging.
-- Search uses DuckDuckGo, fixed.
-- Keyboard shortcuts are not covered by automated tests. Only tested on Linux.
+- Permissions: geolocation, notifications, camera/microphone, clipboard and fullscreen ask first (optionally remembered per site); everything else is denied.
+- Session restore keeps tab URLs only, not history or scroll position. Private tabs are not restored.
+- Private tabs use an in-memory partition, deny all permissions and are not in history; they share the process of the app and are not a privacy guarantee against the page itself.
+- Zoom is remembered per site (origin). Favicons are fetched by the main process and shown as small data URLs.
+- Renderer CSP: strict in the built app; the dev server (`npm run dev`) still needs inline scripts and websockets.
+- Not built: password manager, sync, tab groups, reading mode, translation, PDF viewer UI, profiles, ad blocking.
+- Keyboard shortcuts work through the application menu; only some are covered by tests. Only tested on Linux.
 
 ## Emulation and sync limits
 - Chromium only: no Safari/Firefox engines, no user agent override, no hardware or safe areas.
@@ -97,6 +98,8 @@ Nothing.
 - Not automated: inspector resizing, canvas drag, pan, wheel zoom, corner resize, saved presets, slow network.
 
 - Unit (`tests/phases.test.ts`): edit history, CSS rewriting, diffs, proposals.
+- Unit (`tests/colors.test.ts`, `tests/extension.test.ts`): palette variables, VS Code extension core and command.
+- E2E (`tests/e2e/tabs.spec.ts`, `realworld.spec.ts`): favicons, mute, crash, private tabs, view source, save page, zoom, colours, downloads, real Vite.
 - E2E (`tests/e2e/phases.spec.ts`): editor to source, project and git, debug panel, AI, palette.
 
 ## Architecture decisions
@@ -115,15 +118,23 @@ Layout: `src/main` (window, tabs, storage), `src/preload` (bridge), `src/rendere
 `src/shared` (IPC types, URL parsing).
 
 ## Completed (2026-12-10): friendliness pass
-- Interface in Spanish (renderer, menu). Main-process error texts and diagnostics (e.g. "Time to first byte", "exited with code") are still English; saved workspaces keep their old English device names.
+- Interface in Spanish (renderer, menu). Main-process errors and diagnostics are Spanish too (the command runner's "exited with code" line is still English).
 - Address bar: history autocomplete (`<datalist>`, last 1000 http/https/file URLs) and "Borrar historial" in settings. Not checked visually that the native suggestion popup draws over the page view.
 - Downloads bar (native save dialog; the renderer only sees ids) and Ctrl+F find in page.
 - "Foto con marco" in the device simulator: framed PNG with island/notch and rounded bezel. Limits: visible area only and 1x resolution (CDP screenshots tile the page under pixel-ratio emulation, so `capturePage` is used). Full-page capture exists only for tabs (debug panel > Capturas) and is cut at 16000px.
 - Logo (`build/icon.svg`, `build/icon.png`) used for the window and the packaged app.
-- Tests: 20 E2E (new `browsing.spec.ts`), 28 unit.
-- Not verified: downloads from a real site, find bar with a real page while typing, history popup, real Chrome extensions.
+- Tests at that point: 20 E2E, 28 unit.
+- Not verified: find bar typing with a real site, history popup, real Chrome extensions.
+
+## Completed (2026-12-10): browser pass
+- Tabs: favicons, mute (context menu, speaker button while audible), scrolling strip, crashed-page error with reload, private tabs (Ctrl+Shift+N).
+- View source (Ctrl+U), save page (Ctrl+S), zoom remembered per site.
+- Colours: presets and free pickers for the main and highlight colours; they tint the whole interface and persist.
+- Simulator "overflow" investigated: layout, viewport and scale were all correct (390 px, DPR 3); the clipped right edge in screenshots was a capture artifact, not a layout bug.
+- VS Code extension: dev-server port detection (`qoinvo.detectPort`), logic split into `lib.js` with unit tests.
+- Tests now: 45 unit, 29 E2E (one retry allowed for coordinate-click flakes).
 
 ## Next tasks
-1. Try source saving on a real Vite project, and the assistant with a real provider.
-2. Run `npm run package` and install the AppImage.
+1. Try the assistant with a real provider.
+2. Build and test the Windows and macOS installers; sign them.
 3. DevTools and console for the selected device.

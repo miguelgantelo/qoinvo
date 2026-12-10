@@ -36,7 +36,9 @@ npm run test:e2e
 | AI assistant | Anthropic or any OpenAI-compatible server; you review the exact text before it is sent |
 
 Shortcuts: Ctrl+K command palette, Ctrl+Shift+C inspector, Ctrl+Shift+J debug panel,
-Ctrl+T/W/L/R, Ctrl+Tab, Alt+Left/Right, F12. Zoom: Ctrl + wheel, Ctrl +/-/0.
+Ctrl+T/W/L/R, Ctrl+Tab, Ctrl+Shift+N private tab, Ctrl+U view source, Ctrl+S save page,
+Alt+Left/Right, F12. Zoom: Ctrl + wheel, Ctrl +/-/0 (remembered per site). Settings: theme, search
+engine, and interface colours (presets or free pickers).
 
 Device workspace shows one device at a time (frame, island, safe areas); "Compare all" shows every
 device and enables sync. "Add device" lists iPhone, Android and tablet models: sizes were typed in
