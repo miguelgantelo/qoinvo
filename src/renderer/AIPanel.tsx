@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useResize } from './useResize'
 import { errorText, services, type AiSettings, type Preview } from '../shared/services'
 import { parseProposals, type Proposal } from '../shared/source'
 
@@ -11,6 +12,7 @@ const field = 'h-7 min-w-0 rounded border border-line bg-chrome px-2 select-text
 const action = 'rounded-md border border-line px-2 py-0.5 hover:bg-line disabled:opacity-40'
 
 export function AIPanel({ url, selection }: { url: string; selection: Selection | null }) {
+  const [width, handle] = useResize('asistente', 384, 280, 800, 'left')
   const [settings, setSettings] = useState<AiSettings | null>(null)
   const [key, setKey] = useState('')
   const [question, setQuestion] = useState('')
@@ -69,7 +71,9 @@ export function AIPanel({ url, selection }: { url: string; selection: Selection 
     })
 
   return (
-    <aside aria-label="Asistente de IA" className="flex w-96 shrink-0 flex-col gap-2 overflow-auto border-l border-line bg-surface p-3 text-xs">
+    <div className="relative flex shrink-0" style={{ width }}>
+      {handle}
+    <aside aria-label="Asistente de IA" className="flex w-full flex-col gap-2 overflow-auto border-l border-line bg-surface p-3 text-xs">
       <details open={setup} onToggle={(e) => setSetup(e.currentTarget.open)}>
         <summary className="cursor-pointer font-medium">Proveedor</summary>
         <div className="grid gap-1 pt-1">
@@ -126,6 +130,7 @@ export function AIPanel({ url, selection }: { url: string; selection: Selection 
         </>
       )}
     </aside>
+    </div>
   )
 }
 

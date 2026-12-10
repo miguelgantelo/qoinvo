@@ -1,9 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { useResize } from './useResize'
 import { errorText, services, type ExtensionInfo } from '../shared/services'
 
 const BUTTON = 'rounded-md border border-line px-2.5 py-1 hover:bg-line'
 
 export function ExtensionsPanel() {
+  const [width, handle] = useResize('extensiones', 320, 260, 700, 'left')
   const [mine, setMine] = useState<ExtensionInfo[]>([])
   const [available, setAvailable] = useState<ExtensionInfo[]>([])
   const [error, setError] = useState('')
@@ -21,7 +23,9 @@ export function ExtensionsPanel() {
   useEffect(() => act(async () => {}), [])
 
   return (
-    <aside aria-label="Panel de extensiones" className="flex w-80 shrink-0 flex-col gap-3 overflow-auto border-l border-line p-3">
+    <div className="relative flex shrink-0" style={{ width }}>
+      {handle}
+    <aside aria-label="Panel de extensiones" className="flex w-full flex-col gap-3 overflow-auto border-l border-line p-3">
       <h2 className="text-base font-semibold">Extensiones</h2>
       <p className="text-muted">
         Una extensión puede leer y cambiar las páginas que visitas: añade solo las de confianza. Aquí funciona solo parte de la API de
@@ -56,6 +60,7 @@ export function ExtensionsPanel() {
       ))}
       <p className="text-muted">Recarga las páginas abiertas después de añadir o quitar. No se copian tus datos ni ajustes de Chrome.</p>
     </aside>
+    </div>
   )
 }
 

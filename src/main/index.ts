@@ -205,7 +205,11 @@ app.whenReady().then(async () => {
         devices.reload()
         return contents?.reload()
       case 'stop': return contents?.stop()
-      case 'devtools': return contents?.toggleDevTools()
+      case 'devtools': {
+        // In the simulator the page worth debugging is the device on screen, not the hidden tab behind it.
+        const shown = workspace.mode === 'devices' && !workspace.compare ? (workspace.devices.find((d) => d.id === workspace.focusedId) ?? workspace.devices[0])?.id : undefined
+        return (shown ? devices.contentsFor(shown) : contents)?.toggleDevTools()
+      }
       case 'bookmark': {
         const tab = tabs.snapshot().find((t) => t.id === tabs.activeId)
         if (!tab || tab.url === 'about:blank') return

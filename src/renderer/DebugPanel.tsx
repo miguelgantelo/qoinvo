@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Accessibility, Camera, ChevronDown, ChevronUp, Gauge, Globe, Paintbrush, Ruler, Terminal } from 'lucide-react'
+import { useResize } from './useResize'
 import { errorText, services, type ConsoleEntry, type Issue, type NetworkEntry, type Performance, type WidthReport } from '../shared/services'
 
 const TABS = {
@@ -29,6 +30,7 @@ interface Results {
 }
 
 export function DebugPanel({ url, onClose }: { url: string; onClose: () => void }) {
+  const [height, handle] = useResize('depuración', 320, 160, 700, 'top')
   const [tab, setTab] = useState<Tab>('console')
   const [results, setResults] = useState<Results>({})
   const [shots, setShots] = useState<string[]>([])
@@ -48,7 +50,8 @@ export function DebugPanel({ url, onClose }: { url: string; onClose: () => void 
   const exportReport = () => run(async () => void (await services.saveFile('informe.md', report(url, results, await services.consoleEntries()), false)))
 
   return (
-    <section aria-label="Panel de depuración" className={`flex shrink-0 flex-col border-t border-line bg-surface ${tall ? 'h-[65vh]' : 'h-80'}`}>
+    <section aria-label="Panel de depuración" className="relative flex shrink-0 flex-col border-t border-line bg-surface" style={{ height: tall ? '65vh' : height }}>
+      {handle}
       <div className="flex flex-wrap items-center gap-1 border-b border-line bg-chrome px-2 py-1.5">
         {(Object.keys(TABS) as Tab[]).map((name) => {
           const [Icon, label] = TABS[name]

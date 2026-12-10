@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useResize } from './useResize'
 import { errorText, services, type GitStatus, type Project } from '../shared/services'
 
 const field = 'h-7 min-w-0 rounded border border-line bg-chrome px-2 select-text'
@@ -13,12 +14,15 @@ export function ProjectPanel({ project, onProject }: { project: Project | null; 
     void work().catch((reason) => setError(errorText(reason)))
   }
 
+  const [width, handle] = useResize('proyecto', 384, 280, 800, 'left')
   useEffect(() => {
     if (!project) void services.projects().then(setRecent)
   }, [project])
 
   return (
-    <aside aria-label="Proyecto" className="flex w-96 shrink-0 flex-col gap-3 overflow-auto border-l border-line bg-surface p-3 text-xs">
+    <div className="relative flex shrink-0" style={{ width }}>
+      {handle}
+    <aside aria-label="Proyecto" className="flex w-full flex-col gap-3 overflow-auto border-l border-line bg-surface p-3 text-xs">
       {error && <p role="alert">{error}</p>}
       {project ? (
         <>
@@ -41,6 +45,7 @@ export function ProjectPanel({ project, onProject }: { project: Project | null; 
         </>
       )}
     </aside>
+    </div>
   )
 }
 
