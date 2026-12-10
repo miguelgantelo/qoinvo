@@ -51,7 +51,13 @@ export class Ai {
 
   private key(): string {
     const saved = this.store.get('ai-key', '')
-    return saved ? safeStorage.decryptString(Buffer.from(saved, 'base64')) : this.memoryKey
+    if (!saved) return this.memoryKey
+    try {
+      return safeStorage.decryptString(Buffer.from(saved, 'base64'))
+    } catch {
+      // Saved under another keyring (new install, different user): behave as "no key" so it can be entered again.
+      return ''
+    }
   }
 
   /** Sends exactly the text the user reviewed, nothing else. */
