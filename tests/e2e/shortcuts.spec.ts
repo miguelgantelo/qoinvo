@@ -1,0 +1,68 @@
+import { test, expect, _electron as electron } from '@playwright/test'
+import { createServer } from 'node:http'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { AddressInfo } from 'node:net'
+import type { State } from '../../src/shared/ipc'
+
+const isUI = (page: { url(): string }) => page.url().endsWith('renderer/index.html')
+
+test('keyboard shortcuts reach the application menu', async () => {
+  const server = createServer((_req, res) => {
+    res.setHeader('content-type', 'text/html')
+    res.end('<title>Atajos</title><p>hola</p>')
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const site = `127.0.0.1:${(server.address() as AddressInfo).port}`
+  const dir = mkdtempSync(join(tmpdir(), 'devbrowser-'))
+  const app = await electron.launch({ args: ['.'], env: { ...process.env, DEVBROWSER_USER_DATA: dir } })
+  try {
+    await expect.poll(() => app.windows().some(isUI)).toBe(true)
+    const ui = app.windows().find(isUI)!
+    await ui.setViewportSize({ width: 1300, height: 800 })
+    const state = () => ui.evaluate(() => window.browser.getState()) as Promise<State>
+    // Sent from the main process as real input to the window, so the menu accelerator table decides.
+    const press = (keyCode: string, modifiers: ('control' | 'shift' | 'alt')[]) =>
+      app.evaluate(
+        ({ BrowserWindow }, [code, mods]) => {
+          const contents = BrowserWindow.getAllWindows()[0]!.webContents
+          contents.focus()
+          for (const type of ['keyDown', 'keyUp'] as const) contents.sendInputEvent({ type, keyCode: code as string, modifiers: mods as never })
+        },
+        [keyCode, modifiers] as const
+      )
+
+    await ui.getByLabel('Dirección').fill(site)
+    await ui.getByLabel('Dirección').press('Enter')
+    await expect(ui.getByRole('tab', { name: 'Atajos' })).toBeVisible()
+
+    await press('T', ['control'])
+    await expect.poll(async () => (await state()).tabs.length).toBe(2)
+    await press('W', ['control'])
+    await expect.poll(async () => (await state()).tabs.length).toBe(1)
+    await press('N', ['control', 'shift'])
+    await expect.poll(async () => (await state()).tabs.some((t) => t.private)).toBe(true)
+    await press('W', ['control'])
+    await expect.poll(async () => (await state()).tabs.some((t) => t.private)).toBe(false)
+    await press('U', ['control'])
+    await expect.poll(async () => (await state()).tabs.some((t) => t.url.startsWith('view-source:'))).toBe(true)
+    await press('J', ['control', 'shift'])
+    await expect(ui.getByRole('region', { name: 'Panel de depuración' })).toBeVisible()
+    await press('L', ['control'])
+    await expect(ui.getByLabel('Dirección')).toBeFocused()
+
+    // With the web page itself focused the menu must still win.
+    const before = (await state()).tabs.length
+    await app.evaluate(({ webContents }) => {
+      const page = webContents.getAllWebContents().find((w) => w.getType() === 'window' && w.getURL().startsWith('http'))!
+      page.focus()
+      for (const type of ['keyDown', 'keyUp'] as const) page.sendInputEvent({ type, keyCode: 'T', modifiers: ['control'] })
+    })
+    await expect.poll(async () => (await state()).tabs.length).toBe(before + 1)
+  } finally {
+    await app.close()
+    server.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

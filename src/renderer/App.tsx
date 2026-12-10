@@ -230,7 +230,9 @@ function TabStrip({ tabs, activeId }: { tabs: Tab[]; activeId: number }) {
   return (
     <div className="flex items-center gap-1.5 px-3 pt-2.5">
       <img src={logo} alt="" className="mr-1 size-6" draggable={false} />
-      <div ref={strip} role="tablist" aria-label="Pestañas del navegador" className="flex min-w-0 gap-1.5 overflow-x-auto [scrollbar-width:none]">
+      {/* The tabs live beside their close buttons, so the tablist claims them with aria-owns instead of containing them. */}
+      <div role="tablist" aria-label="Pestañas del navegador" aria-owns={tabs.map((t) => `tab-${t.id}`).join(' ')} className="absolute size-0 overflow-hidden" />
+      <div ref={strip} className="flex min-w-0 gap-1.5 overflow-x-auto [scrollbar-width:none]">
         {tabs.map((tab) => (
           <div
             key={tab.id}
@@ -250,6 +252,7 @@ function TabStrip({ tabs, activeId }: { tabs: Tab[]; activeId: number }) {
           >
             <button
               type="button"
+              id={`tab-${tab.id}`}
               role="tab"
               aria-selected={tab.id === activeId}
               title={tab.url}
