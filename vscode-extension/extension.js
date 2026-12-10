@@ -27,7 +27,9 @@ function open(url) {
   const exe = executable()
   const target = new URL(url).href
   log.appendLine(`open ${target} with ${exe}`)
-  const child = spawn(exe, [target], { detached: true, stdio: 'ignore' })
+  // VS Code is itself Electron and exports ELECTRON_RUN_AS_NODE=1; inherited, it makes Qoinvo start as plain Node and exit.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== 'ELECTRON_RUN_AS_NODE' && !key.startsWith('VSCODE_')))
+  const child = spawn(exe, [target], { detached: true, stdio: 'ignore', env })
   child.on('error', (err) => {
     log.appendLine(`failed: ${err.message}`)
     vscode.window.showErrorMessage(`Qoinvo could not start (${err.message}). Set "qoinvo.path" to the Qoinvo executable.`)
