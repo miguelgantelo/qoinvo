@@ -1,4 +1,5 @@
 import type { CssEdit } from './source'
+import type { UpdateInfo } from './update'
 
 export interface Project {
   path: string
@@ -139,6 +140,8 @@ export interface Services {
   exportBookmarks(): boolean
   saveFile(name: string, content: string, base64: boolean): boolean
   copyText(text: string): void
+  /** Asks GitHub for the latest published release. Sends nothing about the user or their browsing. */
+  checkUpdate(): UpdateInfo
 }
 
 export type Remote = {

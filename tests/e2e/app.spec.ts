@@ -106,7 +106,9 @@ test('settings hide the page, and theme plus session survive a restart', async (
   await expect(ui.getByRole('tab')).toHaveText(['Page One'])
   await ui.getByRole('button', { name: 'Ajustes' }).click()
   await expect.poll(visibleURLs).toEqual([])
-  await ui.getByLabel('Claro').check()
+  // The radio is controlled by main-process state, so it flips after a round trip: click, then wait.
+  await ui.getByLabel('Claro').click()
+  await expect(ui.getByLabel('Claro')).toBeChecked()
   await expect.poll(() => app.evaluate(({ nativeTheme }) => nativeTheme.themeSource)).toBe('light')
 
   await app.close()

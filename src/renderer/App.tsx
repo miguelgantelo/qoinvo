@@ -435,6 +435,18 @@ function SettingsPanel({ state }: { state: State }) {
   const [home, setHome] = useState(state.home)
   const [custom, setCustom] = useState(state.customEngine)
   const [note, setNote] = useState('')
+  const checkUpdate = (): void => {
+    setNote('Buscando…')
+    void services
+      .checkUpdate()
+      .then((info) => {
+        if (info.newer) {
+          setNote(`Hay una versión nueva: ${info.latest} (tienes ${info.current}). Se abre la página de descarga.`)
+          browser.run({ type: 'navigate', input: info.url })
+        } else setNote(info.latest ? `Estás al día (${info.current}).` : `No hay versiones publicadas todavía (tienes ${info.current}).`)
+      })
+      .catch((error: Error) => setNote(`No se pudo comprobar: ${error.message}`))
+  }
   const importBookmarks = () =>
     void services.importBookmarks().then((added) => setNote(added ? `${added} marcadores importados` : 'No se importó ningún marcador nuevo'))
   return (
@@ -554,7 +566,8 @@ function SettingsPanel({ state }: { state: State }) {
               ['Borrar historial', () => browser.run({ type: 'clearHistory' }), 'Historial borrado'],
               ['Borrar cookies y caché', () => browser.run({ type: 'clearData' }), 'Cookies y caché borrados'],
               ['Importar marcadores…', importBookmarks, ''],
-              ['Exportar marcadores…', () => void services.exportBookmarks().then((saved) => saved && setNote('Marcadores exportados')), '']
+              ['Exportar marcadores…', () => void services.exportBookmarks().then((saved) => saved && setNote('Marcadores exportados')), ''],
+              ['Buscar actualizaciones', checkUpdate, '']
             ] as const
           ).map(([label, run, done]) => (
             <button

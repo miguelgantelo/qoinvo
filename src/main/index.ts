@@ -16,6 +16,7 @@ import { capture } from './capture'
 import { DEFAULT_COLORS, validColors, type Colors } from '../shared/colors'
 import { ENGINES, externalUrl, searchTemplate, toURL, validTemplate } from '../shared/url'
 import { parseWorkspace } from '../shared/workspace'
+import { parseRelease } from '../shared/update'
 import { Devices } from './devices'
 import { Inspector } from './inspector'
 import type { InspectRequest } from '../shared/inspect'
@@ -395,7 +396,17 @@ app.whenReady().then(async () => {
       writeFileSync(filePath, exportBookmarks(bookmarks), 'utf8')
       return true
     },
-    copyText: (text) => clipboard.writeText(text)
+    copyText: (text) => clipboard.writeText(text),
+    checkUpdate: async () => {
+      const page = 'https://github.com/miguelgantelo/qoinvo/releases'
+      const response = await fetch('https://api.github.com/repos/miguelgantelo/qoinvo/releases/latest', {
+        headers: { accept: 'application/vnd.github+json', 'user-agent': 'qoinvo' },
+        signal: AbortSignal.timeout(10_000)
+      })
+      if (response.status === 404) return parseRelease(null, app.getVersion(), page)
+      if (!response.ok) throw new Error(`GitHub respondió ${response.status}`)
+      return parseRelease(await response.json(), app.getVersion(), page)
+    }
   }
   ipcMain.handle('call', (e, method: string, args: unknown[]) => {
     if (!fromUI(e.sender) || !Object.hasOwn(handlers, method)) throw new Error('No permitido')
