@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { ArrowLeft, ArrowRight, Bot, Bug, Code, FolderCode, House, MonitorSmartphone, Plus, Puzzle, RotateCw, Search, Settings, SquareDashedMousePointer, Star, VenetianMask, Volume2, VolumeX, X } from 'lucide-react'
 import { ExtensionsPanel } from './ExtensionsPanel'
 import type { Api, State, Tab, Theme } from '../shared/ipc'
+import { COLOR_PRESETS, COLOR_VARIABLES, colorVars, type Colors } from '../shared/colors'
 import { services, type Project } from '../shared/services'
 import { AIPanel, type Selection } from './AIPanel'
 import { DownloadBar, FindBar } from './BrowserBars'
@@ -33,8 +34,20 @@ function useBrowserState(): State | null {
   return state
 }
 
+/** Applies the user's palette to the document; an empty palette restores the stylesheet's own. */
+function useColors(colors: Colors | undefined): void {
+  const accent = colors?.accent ?? ''
+  const highlight = colors?.highlight ?? ''
+  useEffect(() => {
+    const root = document.documentElement.style
+    for (const name of COLOR_VARIABLES) root.removeProperty(name)
+    for (const [name, value] of Object.entries(colorVars({ accent, highlight }))) root.setProperty(name, value)
+  }, [accent, highlight])
+}
+
 export function App() {
   const state = useBrowserState()
+  useColors(state?.colors)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [workspace, change] = useWorkspace()
   const [side, setSide] = useState<'inspect' | 'project' | 'ai' | 'extensions' | 'library' | null>(null)
@@ -435,6 +448,47 @@ function SettingsPanel({ state }: { state: State }) {
             {THEMES[theme]}
           </label>
         ))}
+      </fieldset>
+      <fieldset className="grid gap-2">
+        <legend className="mb-2 font-medium">Colores del navegador</legend>
+        <div className="flex flex-wrap gap-2">
+          {COLOR_PRESETS.map((preset) => {
+            const active = preset.accent === state.colors.accent && preset.highlight === state.colors.highlight
+            return (
+              <button
+                key={preset.name}
+                type="button"
+                aria-pressed={active}
+                onClick={() => browser.run({ type: 'setColors', colors: { accent: preset.accent, highlight: preset.highlight } })}
+                className="flex items-center gap-2 rounded-md border border-line px-2 py-1 hover:bg-line aria-pressed:border-accent aria-pressed:font-medium"
+              >
+                <span aria-hidden className="size-3.5 rounded-full border border-line" style={{ background: preset.accent || '#407a52' }} />
+                {preset.name}
+              </button>
+            )
+          })}
+        </div>
+        <div className="flex items-center gap-4">
+          <label className="flex items-center gap-2">
+            Principal
+            <input
+              type="color"
+              aria-label="Color principal"
+              value={state.colors.accent || '#407a52'}
+              onChange={(e) => browser.run({ type: 'setColors', colors: { ...state.colors, accent: e.target.value } })}
+            />
+          </label>
+          <label className="flex items-center gap-2">
+            Resalte
+            <input
+              type="color"
+              aria-label="Color de resalte"
+              value={state.colors.highlight || '#ffa400'}
+              onChange={(e) => browser.run({ type: 'setColors', colors: { ...state.colors, highlight: e.target.value } })}
+            />
+          </label>
+        </div>
+        <p className="text-muted">El color principal tiñe también los fondos. Elige uno con buen contraste con el texto.</p>
       </fieldset>
       <div className="grid gap-2">
         <label htmlFor="engine" className="font-medium">

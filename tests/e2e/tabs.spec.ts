@@ -126,3 +126,30 @@ test('view source opens a tab, save page writes the file, zoom is remembered per
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('chosen colours restyle the interface and survive a restart', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'devbrowser-'))
+  const launch = () => electron.launch({ args: ['.'], env: { ...process.env, DEVBROWSER_USER_DATA: dir } })
+  let app = await launch()
+  try {
+    await expect.poll(() => app.windows().some(isUI)).toBe(true)
+    let ui = app.windows().find(isUI)!
+    await ui.getByRole('button', { name: 'Ajustes' }).click()
+    await ui.getByRole('button', { name: 'Azul' }).click()
+    await expect.poll(() => ui.evaluate(() => document.documentElement.style.getPropertyValue('--accent'))).toContain('#2f6fa8')
+    await expect(ui.getByRole('button', { name: 'Azul' })).toHaveAttribute('aria-pressed', 'true')
+
+    await app.close()
+    app = await launch()
+    await expect.poll(() => app.windows().some(isUI)).toBe(true)
+    ui = app.windows().find(isUI)!
+    await expect.poll(() => ui.evaluate(() => document.documentElement.style.getPropertyValue('--accent'))).toContain('#2f6fa8')
+
+    await ui.getByRole('button', { name: 'Ajustes' }).click()
+    await ui.getByRole('button', { name: 'Verde (por defecto)' }).click()
+    await expect.poll(() => ui.evaluate(() => document.documentElement.style.getPropertyValue('--accent'))).toBe('')
+  } finally {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

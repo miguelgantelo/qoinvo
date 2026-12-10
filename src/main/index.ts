@@ -13,6 +13,7 @@ import { Extensions } from './extensions'
 import { Downloads, History } from './browsing'
 import icon from '../../build/icon.png?asset'
 import { capture } from './capture'
+import { DEFAULT_COLORS, validColors, type Colors } from '../shared/colors'
 import { ENGINES, externalUrl, searchTemplate, toURL, validTemplate } from '../shared/url'
 import { parseWorkspace } from '../shared/workspace'
 import { Devices } from './devices'
@@ -140,6 +141,7 @@ app.whenReady().then(async () => {
     store.get<string | null>('engine', null) !== null || (!!process.env['DEVBROWSER_USER_DATA'] && !process.env['QOINVO_FIRST_RUN'])
   )
   let customEngine = store.get('customEngine', '')
+  let colors = store.get<Colors>('colors', DEFAULT_COLORS)
   tabs.searchTemplate = searchTemplate(engine, customEngine)
   const state = (): State => ({
     tabs: tabs.snapshot(),
@@ -148,6 +150,7 @@ app.whenReady().then(async () => {
     home,
     engine,
     customEngine,
+    colors,
     engineChosen,
     bookmarks,
     downloads: downloads.list(),
@@ -200,6 +203,11 @@ app.whenReady().then(async () => {
         store.set('bookmarks', bookmarks)
         return publish()
       }
+      case 'setColors':
+        if (!validColors(command.colors)) return
+        colors = { accent: command.colors.accent, highlight: command.colors.highlight }
+        store.set('colors', colors)
+        return publish()
       case 'theme':
         if (!['system', 'light', 'dark'].includes(command.theme)) return
         nativeTheme.themeSource = command.theme

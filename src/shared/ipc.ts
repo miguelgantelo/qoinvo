@@ -1,4 +1,5 @@
 import type { InspectEvent, InspectRequest } from './inspect'
+import type { Colors } from './colors'
 import type { Workspace } from './workspace'
 
 export type Theme ='system' | 'light' | 'dark'
@@ -29,6 +30,7 @@ export interface State {
   engine: string
   /** URL template (with %s) used when engine is 'custom'. */
   customEngine: string
+  colors: Colors
   /** False until the user has picked a search engine on first run. */
   engineChosen: boolean
   bookmarks: Bookmark[]
@@ -56,6 +58,7 @@ export type Command =
   | { type: 'back' | 'forward' | 'reload' | 'stop' | 'home' | 'devtools' | 'bookmark' }
   | { type: 'theme'; theme: Theme }
   | { type: 'setHome'; input: string }
+  | { type: 'setColors'; colors: Colors }
   | { type: 'setEngine'; id: string; custom: string }
   | { type: 'find'; text: string; forward: boolean; first: boolean }
   | { type: 'findStop' | 'clearDownloads' | 'clearHistory' | 'clearData' | 'reopen' | 'print' | 'viewSource' | 'savePage' }
