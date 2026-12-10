@@ -323,6 +323,7 @@ function AddressBar({ url }: { url: string }) {
   const input = useRef<HTMLInputElement>(null)
   const shown = url === 'about:blank' ? '' : url
   const [draft, setDraft] = useState(shown)
+  const focusedByClick = useRef(false)
   const [visits, setVisits] = useState<{ url: string; title: string }[]>([])
   useEffect(() => setDraft(shown), [shown])
   useEffect(() => browser.onFocusAddress(() => input.current?.select()), [])
@@ -344,6 +345,9 @@ function AddressBar({ url }: { url: string }) {
         spellCheck={false}
         placeholder="Busca o escribe una dirección — prueba localhost:3000"
         onChange={(e) => setDraft(e.target.value)}
+        // Selecting everything on focus must survive the mouse-up of the same click, or the link cannot be copied.
+        onMouseDown={(e) => { focusedByClick.current = document.activeElement !== e.currentTarget }}
+        onMouseUp={(e) => { if (focusedByClick.current) e.preventDefault(); focusedByClick.current = false }}
         onFocus={(e) => {
           e.target.select()
           void services.history().then(setVisits)

@@ -22,7 +22,7 @@ import { Inspector } from './inspector'
 import type { InspectRequest } from '../shared/inspect'
 import { openStore } from './store'
 import { Tabs, type TabHistory } from './tabs'
-import { pageMenu } from './pageMenu'
+import { fieldMenu, pageMenu } from './pageMenu'
 import { exportBookmarks, mergeBookmarks, parseBookmarks } from '../shared/bookmarks'
 
 interface Session {
@@ -123,6 +123,7 @@ app.whenReady().then(async () => {
     zoomLevels = contents.getZoomLevel() ? { ...rest, [site]: contents.getZoomLevel() } : rest
     store.set('zoom', zoomLevels)
   }
+  window.webContents.on('context-menu', (_event, params) => fieldMenu(params))
   const tabs = new Tabs(window, () => publish(), (contents, isPrivate) => {
     logs.monitor(contents)
     contents.on('context-menu', (_event, params) => pageMenu(contents, params, (url) => tabs.open(url, isPrivate)))

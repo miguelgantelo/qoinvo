@@ -66,3 +66,27 @@ test('keyboard shortcuts reach the application menu', async () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('clicking the address bar leaves the whole address selected, ready to copy', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'devbrowser-'))
+  const app = await electron.launch({ args: ['.'], env: { ...process.env, DEVBROWSER_USER_DATA: dir } })
+  try {
+    await expect.poll(() => app.windows().some(isUI)).toBe(true)
+    const ui = app.windows().find(isUI)!
+    await ui.getByLabel('Dirección').fill('http://localhost:3000/ruta')
+    await ui.getByLabel('Dirección').press('Enter')
+    await ui.getByRole('button', { name: 'Nueva pestaña (Ctrl+T)' }).click()
+    await ui.getByRole('tab').first().click()
+    const box = (await ui.getByLabel('Dirección').boundingBox())!
+    // A real mouse click: focus selects everything, and the mouse-up must not undo that.
+    await ui.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    const selected = await ui.evaluate(() => {
+      const input = document.activeElement as HTMLInputElement
+      return input.selectionEnd! - input.selectionStart! === input.value.length && input.value.length > 0
+    })
+    expect(selected).toBe(true)
+  } finally {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
