@@ -5,6 +5,7 @@ import type { Api, State, Tab, Theme } from '../shared/ipc'
 import { COLOR_PRESETS, COLOR_VARIABLES, colorVars, type Colors } from '../shared/colors'
 import { services, type Project } from '../shared/services'
 import { AIPanel, type Selection } from './AIPanel'
+import { AISettingsForm } from './AISettings'
 import { DownloadBar, FindBar } from './BrowserBars'
 import { CommandPalette, type PaletteCommand } from './CommandPalette'
 import { DebugPanel } from './DebugPanel'
@@ -195,7 +196,7 @@ export function App() {
           <ElementInspector key={`${tab.id}:${target}`} deviceId={target} onClose={() => setSide(null)} onSelection={setSelection} />
         )}
         {side === 'project' && <ProjectPanel project={project} onProject={setProject} />}
-        {side === 'ai' && <AIPanel url={tab.url} selection={selection} />}
+        {side === 'ai' && <AIPanel url={tab.url} selection={selection} onConfigure={() => setSettingsOpen(true)} />}
         {side === 'extensions' && <ExtensionsPanel />}
         {side === 'library' && <Library view={libraryView} onView={setLibraryView} bookmarks={state.bookmarks} downloads={state.downloads} onClose={() => setSide(null)} />}
       </div>
@@ -505,6 +506,7 @@ function SettingsPanel({ state }: { state: State }) {
         </div>
         <p className="text-muted">El color principal tiñe también los fondos. Elige uno con buen contraste con el texto.</p>
       </fieldset>
+      <AISettingsForm />
       <div className="grid gap-2">
         <label htmlFor="engine" className="font-medium">
           Buscador

@@ -1,4 +1,5 @@
 import { Settings2 } from 'lucide-react'
+import { AI_SAVED } from './AISettings'
 import { useEffect, useRef, useState } from 'react'
 import { useResize } from './useResize'
 import { errorText, services, type AiSettings, type Preview } from '../shared/services'
@@ -9,7 +10,6 @@ export interface Selection {
   html: string
 }
 
-const field = 'h-7 min-w-0 rounded border border-line bg-chrome px-2 select-text'
 const action = 'rounded-md border border-line px-2 py-0.5 hover:bg-line disabled:opacity-40'
 const HISTORY_TURNS = 3
 const HISTORY_CHARS = 2000
@@ -19,10 +19,11 @@ interface Turn {
   text: string
 }
 
-export function AIPanel({ url, selection }: { url: string; selection: Selection | null }) {
+const SUGGESTIONS = ['¿Por qué se ve mal este elemento?', 'Explica los errores de la consola', '¿Qué reglas CSS afectan a esto?']
+
+export function AIPanel({ url, selection, onConfigure }: { url: string; selection: Selection | null; onConfigure: () => void }) {
   const [width, handle] = useResize('asistente', 384, 280, 800, 'left')
   const [settings, setSettings] = useState<AiSettings | null>(null)
-  const [key, setKey] = useState('')
   const [question, setQuestion] = useState('')
   const [include, setInclude] = useState({ url: true, element: !!selection, console: true })
   const [files, setFiles] = useState<string[]>([])
@@ -30,17 +31,15 @@ export function AIPanel({ url, selection }: { url: string; selection: Selection 
   const [payload, setPayload] = useState<string | null>(null)
   const [turns, setTurns] = useState<Turn[]>([])
   const [busy, setBusy] = useState(false)
-  const [setup, setSetup] = useState(false)
-  const [setupError, setSetupError] = useState('')
   const end = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    void services.aiSettings().then((loaded) => {
-      setSettings(loaded)
-      // Decided once: it must not collapse while the user is filling the form.
-      setSetup(loaded.provider === 'anthropic' && !loaded.hasKey)
-    })
+    const load = () => void services.aiSettings().then(setSettings)
+    load()
     void services.listFiles().then(setFiles)
+    // The provider is edited in Settings; reload when it is saved there.
+    window.addEventListener(AI_SAVED, load)
+    return () => window.removeEventListener(AI_SAVED, load)
   }, [])
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' })
@@ -93,19 +92,6 @@ export function AIPanel({ url, selection }: { url: string; selection: Selection 
       .finally(() => setBusy(false))
   }
 
-  const save = () => {
-    setSetupError('')
-    void services.saveAiSettings(settings, key).then(
-      (saved) => {
-        setSettings(saved)
-        setKey('')
-        setPayload(null)
-        setSetup(false)
-      },
-      (reason) => setSetupError(errorText(reason))
-    )
-  }
-
   const chip = (label: string, on: boolean, toggle: () => void, disabled = false) => (
     <button
       type="button"
@@ -124,32 +110,34 @@ export function AIPanel({ url, selection }: { url: string; selection: Selection 
       <aside aria-label="Asistente de IA" className="flex h-full w-full flex-col overflow-hidden border-l border-line bg-surface text-xs">
         <header className="flex items-center gap-2 border-b border-line px-3 py-2">
           <strong className="flex-1">Asistente</strong>
-          <span className="truncate text-muted">{settings.model || 'sin modelo'} · {host}</span>
-          <button type="button" aria-label="Configurar proveedor" aria-pressed={setup} title="Configurar proveedor" className="grid size-6 place-items-center rounded hover:bg-line" onClick={() => setSetup((open) => !open)}>
+          {configured && <span className="truncate text-muted">{settings.model || 'sin modelo'} · {host}</span>}
+          <button type="button" aria-label="Ajustes del asistente" title="Ajustes del asistente" className="grid size-6 place-items-center rounded hover:bg-line" onClick={onConfigure}>
             <Settings2 size={14} />
           </button>
         </header>
 
-        {setup && (
-          <div className="grid gap-1 border-b border-line p-3">
-            <p className="text-muted">¿Qué modelo responde? Anthropic usa tu clave de API; «Compatible con OpenAI» sirve para Ollama, LM Studio y servidores propios.</p>
-            <select aria-label="Proveedor" value={settings.provider} onChange={(e) => setSettings({ ...settings, provider: e.target.value as AiSettings['provider'] })} className={field}>
-              <option value="anthropic">Anthropic</option>
-              <option value="openai">Compatible con OpenAI (incluye servidores locales)</option>
-            </select>
-            <input aria-label="Modelo" placeholder="Modelo" value={settings.model} onChange={(e) => setSettings({ ...settings, model: e.target.value })} className={field} />
-            <input aria-label="URL base" placeholder={settings.provider === 'openai' ? 'http://localhost:11434/v1' : 'URL base (opcional)'} value={settings.baseUrl} onChange={(e) => setSettings({ ...settings, baseUrl: e.target.value })} className={field} />
-            <input aria-label="Clave de API" type="password" placeholder={settings.hasKey ? 'Clave guardada — escribe para cambiarla' : 'Clave de API'} value={key} onChange={(e) => setKey(e.target.value)} className={field} />
-            <button type="button" className={action} onClick={save}>Guardar proveedor</button>
-            {setupError && <p role="alert">{setupError}</p>}
-          </div>
-        )}
-
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-3" role="log" aria-label="Conversación">
           {turns.length === 0 && payload === null && (
-            <div className="grid gap-1 text-muted">
-              <p>Pregunta sobre la página que tienes abierta: un estilo que no se aplica, un error de la consola, un elemento que se ve mal.</p>
-              <p>Solo se envía lo que marques debajo, y antes de enviar ves el texto exacto. Nada se cambia en tu código sin que lo apruebes.</p>
+            <div className="m-auto grid max-w-64 justify-items-center gap-3 text-center">
+              {configured ? (
+                <>
+                  <p className="text-base font-medium">¿En qué te ayudo con esta página?</p>
+                  <p className="text-muted">Solo se envía lo que marques abajo, y antes ves el texto exacto. Nada se cambia en tu código sin que lo apruebes.</p>
+                  <div className="grid w-full gap-1">
+                    {SUGGESTIONS.map((text) => (
+                      <button key={text} type="button" className="rounded-lg border border-line px-3 py-2 text-left hover:bg-line" onClick={() => edit(setQuestion)(text)}>
+                        {text}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-base font-medium">Falta elegir el modelo</p>
+                  <p className="text-muted">Añade tu proveedor y tu clave de API en Ajustes para empezar a chatear.</p>
+                  <button type="button" className="rounded-lg border border-accent bg-accent/15 px-3 py-2" onClick={onConfigure}>Configurar el asistente</button>
+                </>
+              )}
             </div>
           )}
           {turns.map((turn, i) =>
@@ -203,7 +191,7 @@ export function AIPanel({ url, selection }: { url: string; selection: Selection 
             <textarea
               aria-label="Pregunta"
               rows={2}
-              placeholder={configured ? 'Pregunta sobre esta página…' : 'Configura primero el proveedor (el engranaje)'}
+              placeholder={configured ? 'Pregunta sobre esta página…' : 'Configura primero el asistente en Ajustes'}
               value={question}
               onChange={(e) => edit(setQuestion)(e.target.value)}
               onKeyDown={(e) => {
