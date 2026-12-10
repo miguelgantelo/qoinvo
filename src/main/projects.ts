@@ -1,5 +1,6 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
@@ -8,6 +9,7 @@ import { editCss, lineDiff, replaceOnce, type CssEdit } from '../shared/source'
 import type { Store } from './store'
 
 const exec = promisify(execFile)
+const fingerprint = ({ file, before, after }: Preview): string => createHash('sha256').update(JSON.stringify([file, before, after])).digest('hex')
 const SECRET = /^(\.env|\.npmrc|\.netrc|id_rsa|id_ed25519)|\.(pem|key|p12|pfx)$/i
 const SKIP = new Set(['node_modules', '.git', 'dist', 'out', 'build', '.next', '.nuxt', 'coverage'])
 const OUTPUT_LIMIT = 100_000
@@ -18,6 +20,8 @@ export class Projects {
   private root = ''
   private child: ChildProcess | null = null
   private output = ''
+  /** Fingerprints of the previews this process produced: only those can be written to disk. */
+  private previews = new Set<string>()
 
   constructor(private readonly store: Store) {}
 
@@ -107,13 +111,19 @@ export class Projects {
   }
 
   private preview(full: string, before: string, after: string): Preview {
-    return { file: relative(this.root, full), before, after, diff: lineDiff(before, after) }
+    const preview = { file: relative(this.root, full), before, after, diff: lineDiff(before, after) }
+    this.previews.add(fingerprint(preview))
+    return preview
   }
 
-  apply({ file, before, after }: Preview): void {
+  apply(preview: Preview): void {
+    const { file, before, after } = preview
+    // The text to write must be exactly what was shown for approval, never something made up later.
+    if (!this.previews.has(fingerprint(preview))) throw new Error('Esa vista previa no existe; vuelve a previsualizar')
     const full = this.inside(file)
     if (readFileSync(full, 'utf8') !== before) throw new Error('El archivo cambió desde la vista previa; vuelve a previsualizar')
     writeFileSync(full, after)
+    this.previews.delete(fingerprint(preview))
   }
 
   /* Development command. ponytail: pipes, not a PTY; add node-pty if interactive tools are needed. */
