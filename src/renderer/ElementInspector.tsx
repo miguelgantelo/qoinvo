@@ -309,7 +309,7 @@ function ElementDetails({ id, details, editor }: { id: number; details: Details;
               'padding',
               'bg-green-500/10',
               sides('padding'),
-              <div className="rounded bg-sky-500/20 py-2 text-center font-semibold">{details.box ? `${inner(details.box.width, 1, 3)} × ${inner(details.box.height, 0, 2)}` : 'no se muestra'}</div>
+              <div className="rounded bg-accent/20 py-2 text-center font-semibold">{details.box ? `${inner(details.box.width, 1, 3)} × ${inner(details.box.height, 0, 2)}` : 'no se muestra'}</div>
             )
           )
         )}

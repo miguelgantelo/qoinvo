@@ -335,7 +335,7 @@ function Frame({ device, url, zoom, position, hidden, focused, selected, safeAre
                     ['left', { top: 0, bottom: 0, left: 0, width: inset.left }],
                     ['right', { top: 0, bottom: 0, right: 0, width: inset.right }]
                   ] as const
-                ).map(([side, style]) => inset[side] > 0 && <div key={side} className="absolute bg-fuchsia-500/10 outline-1 outline-fuchsia-500/60 outline-dashed" style={style} />)}
+                ).map(([side, style]) => inset[side] > 0 && <div key={side} className="absolute bg-accent2/10 outline-1 outline-accent2/70 outline-dashed" style={style} />)}
                 {kind === 'phone' && <CutoutShape type={device.cutout ?? 'island'} landscape={landscape} />}
                 {inset.bottom > 0 && <div className="absolute bottom-2 left-1/2 h-1.5 w-36 -translate-x-1/2 rounded-full bg-black/60" />}
               </div>
