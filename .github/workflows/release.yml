@@ -1,6 +1,6 @@
 name: release
 
-# Push a tag like v0.1.0 to build Linux, Windows and macOS installers.
+# Push a tag like v0.2.0 to build Linux, Windows and macOS installers.
 # They are attached to a DRAFT release: review it, then publish it by hand.
 on:
   push:

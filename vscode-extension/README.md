@@ -6,4 +6,4 @@
 - A running Qoinvo reuses its window and adds a tab; otherwise it starts.
 
 Needs the `qoinvo` command on PATH, or set `qoinvo.path` to the executable.
-Only `http(s)` URLs are accepted. Package with `npx @vscode/vsce package`, install with `code --install-extension qoinvo-vscode-0.1.0.vsix`.
+Only `http(s)` URLs are accepted. Package with `npx @vscode/vsce package`, install with `code --install-extension qoinvo-vscode-0.2.0.vsix`.

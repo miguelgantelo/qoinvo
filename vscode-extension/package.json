@@ -2,7 +2,7 @@
   "name": "qoinvo-vscode",
   "displayName": "Qoinvo",
   "description": "Open your dev server in Qoinvo straight from VS Code.",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "publisher": "qoinvo",
   "license": "MIT",
   "engines": {
