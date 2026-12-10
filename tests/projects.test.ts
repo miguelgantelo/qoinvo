@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Projects } from '../src/main/projects'
 
@@ -35,7 +35,7 @@ afterEach(() => {
 
 describe('project file access', () => {
   it('refuses paths outside the project, symlinks out of it, git internals and secrets', () => {
-    expect(() => projects.read('../' + outside.split('/').pop() + '/secret.txt')).toThrow(/fuera del proyecto/)
+    expect(() => projects.read(relative(dir, join(outside, 'secret.txt')))).toThrow(/fuera del proyecto/)
     expect(() => projects.read('link.txt')).toThrow(/fuera del proyecto/)
     expect(() => projects.read('.git/config')).toThrow(/git/)
     expect(() => projects.read('.env')).toThrow(/secretos/)

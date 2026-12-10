@@ -2,7 +2,7 @@
   "name": "qoinvo",
   "license": "MIT",
   "desktopName": "qoinvo.desktop",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "type": "module",
   "main": "out/main/index.js",
