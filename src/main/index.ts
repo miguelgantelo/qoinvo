@@ -45,8 +45,39 @@ app.whenReady().then(async () => {
   const store = openStore(join(app.getPath('userData'), 'devbrowser.db'))
   let home = store.get('home', 'about:blank')
   nativeTheme.themeSource = store.get<Theme>('theme', 'system')
-  // Pages get no camera, location, notifications... until there is a prompt UI.
-  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
+  // Only these permissions are ever asked about (and remembered per origin); everything else is denied.
+  const ASKABLE: Record<string, string> = {
+    geolocation: 'tu ubicación',
+    notifications: 'enviarte notificaciones',
+    media: 'usar la cámara o el micrófono',
+    'clipboard-read': 'leer el portapapeles',
+    fullscreen: 'usar pantalla completa'
+  }
+  const decisions = store.get<Record<string, boolean>>('permissions', {})
+  session.defaultSession.setPermissionRequestHandler((wc, permission, callback, details) => {
+    const what = ASKABLE[permission]
+    if (!what || !/^https?:/.test(details.requestingUrl)) return callback(false)
+    const key = `${new URL(details.requestingUrl).origin} ${permission}`
+    if (key in decisions) return callback(decisions[key]!)
+    void dialog
+      .showMessageBox(window, {
+        type: 'question',
+        buttons: ['Permitir', 'Bloquear'],
+        defaultId: 1,
+        cancelId: 1,
+        message: `${new URL(details.requestingUrl).host} quiere ${what}`,
+        checkboxLabel: 'Recordar mi decisión',
+        detail: wc.getURL()
+      })
+      .then(({ response, checkboxChecked }) => {
+        const allow = response === 0
+        if (checkboxChecked) {
+          decisions[key] = allow
+          store.set('permissions', decisions)
+        }
+        callback(allow)
+      })
+  })
 
   const window = new BrowserWindow({
     width: 1360,
@@ -186,6 +217,28 @@ app.whenReady().then(async () => {
         downloads.clear()
         return publish()
       case 'clearHistory': return history.clear()
+      case 'removeHistory': return history.remove(String(command.url))
+      case 'removeBookmark':
+        bookmarks = bookmarks.filter((b) => b.url !== command.url)
+        store.set('bookmarks', bookmarks)
+        return publish()
+      case 'pin': return tabs.pin(command.id)
+      case 'duplicate': return tabs.duplicate(command.id)
+      case 'closeOthers': return tabs.closeOthers(command.id)
+      case 'closeRight': return tabs.closeRight(command.id)
+      case 'moveTab': return tabs.move(command.id, Number(command.to))
+      case 'tabMenu': {
+        const pinned = tabs.snapshot().find((t) => t.id === command.id)?.pinned
+        const id = command.id
+        return Menu.buildFromTemplate([
+          { label: 'Duplicar pestaña', click: () => run({ type: 'duplicate', id }) },
+          { label: pinned ? 'Desfijar pestaña' : 'Fijar pestaña', click: () => run({ type: 'pin', id }) },
+          { type: 'separator' },
+          { label: 'Cerrar pestañas a la derecha', click: () => run({ type: 'closeRight', id }) },
+          { label: 'Cerrar las demás', click: () => run({ type: 'closeOthers', id }) },
+          { label: 'Cerrar pestaña', click: () => run({ type: 'close', id }) }
+        ]).popup()
+      }
       case 'clearData':
         return void Promise.all([session.defaultSession.clearStorageData(), session.defaultSession.clearCache()])
       case 'reopen': return tabs.reopen()
@@ -323,6 +376,11 @@ app.whenReady().then(async () => {
           item('Nueva pestaña', 'CmdOrCtrl+T', newTab),
           item('Cerrar pestaña', 'CmdOrCtrl+W', () => tabs.close(tabs.activeId)),
           item('Reabrir pestaña cerrada', 'CmdOrCtrl+Shift+T', () => tabs.reopen()),
+          item('Historial', 'CmdOrCtrl+H', () => window.webContents.send('menu', 'history')),
+          item('Descargas', 'CmdOrCtrl+J', () => window.webContents.send('menu', 'downloads')),
+          item('Marcadores', 'CmdOrCtrl+Shift+O', () => window.webContents.send('menu', 'bookmarks')),
+          item('Añadir a marcadores', 'CmdOrCtrl+D', () => run({ type: 'bookmark' })),
+          item('Borrar datos de navegación', 'CmdOrCtrl+Shift+Delete', () => run({ type: 'clearData' })),
           item('Imprimir', 'CmdOrCtrl+P', () => run({ type: 'print' })),
           { role: 'togglefullscreen', label: 'Pantalla completa' },
           item('Pestaña siguiente', 'Ctrl+Tab', () => tabs.cycle(1)),

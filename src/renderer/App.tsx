@@ -13,6 +13,7 @@ import { ElementInspector } from './ElementInspector'
 import logo from '../../build/icon.svg'
 import { ENGINES, validTemplate } from '../shared/url'
 import { EngineSetup } from './EngineSetup'
+import { Library, type LibraryView } from './Library'
 
 declare global {
   interface Window {
@@ -36,7 +37,8 @@ export function App() {
   const state = useBrowserState()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [workspace, change] = useWorkspace()
-  const [side, setSide] = useState<'inspect' | 'project' | 'ai' | 'extensions' | null>(null)
+  const [side, setSide] = useState<'inspect' | 'project' | 'ai' | 'extensions' | 'library' | null>(null)
+  const [libraryView, setLibraryView] = useState<LibraryView>('history')
   const [debugging, setDebugging] = useState(false)
   const [finding, setFinding] = useState(false)
   const [palette, setPalette] = useState(false)
@@ -48,7 +50,10 @@ export function App() {
     () =>
       browser.onMenu((action) => {
         if (action === 'palette') setPalette((open) => !open)
-        else if (action === 'debug') setDebugging((open) => !open)
+        else if (action === 'history' || action === 'downloads' || action === 'bookmarks') {
+          setLibraryView(action)
+          setSide('library')
+        } else if (action === 'debug') setDebugging((open) => !open)
         else if (action === 'inspect') toggle('inspect')
         else if (action === 'find') {
           setFinding(true)
@@ -83,6 +88,9 @@ export function App() {
     { label: 'Panel de proyecto', run: () => toggle('project') },
     { label: 'Asistente de IA', run: () => toggle('ai') },
     { label: 'Extensiones', run: () => toggle('extensions') },
+    { label: 'Historial', run: () => { setLibraryView('history'); setSide('library') } },
+    { label: 'Marcadores', run: () => { setLibraryView('bookmarks'); setSide('library') } },
+    { label: 'Descargas', run: () => { setLibraryView('downloads'); setSide('library') } },
     { label: 'Añadir esta página a marcadores', run: () => browser.run({ type: 'bookmark' }) },
     { label: 'Abrir ajustes', run: () => setSettingsOpen(true) },
     { label: 'DevTools de la página', run: () => browser.run({ type: 'devtools' }) },
@@ -175,6 +183,7 @@ export function App() {
         {side === 'project' && <ProjectPanel project={project} onProject={setProject} />}
         {side === 'ai' && <AIPanel url={tab.url} selection={selection} />}
         {side === 'extensions' && <ExtensionsPanel />}
+        {side === 'library' && <Library view={libraryView} onView={setLibraryView} bookmarks={state.bookmarks} downloads={state.downloads} onClose={() => setSide(null)} />}
       </div>
       {debugging && <DebugPanel key={tab.id} url={tab.url} onClose={() => setDebugging(false)} />}
       {state.downloads.length > 0 && <DownloadBar downloads={state.downloads} />}
@@ -206,7 +215,18 @@ function TabStrip({ tabs, activeId }: { tabs: Tab[]; activeId: number }) {
         {tabs.map((tab) => (
           <div
             key={tab.id}
-            className={`flex h-9 w-52 min-w-0 items-center rounded-t-xl pr-1 transition-colors ${tab.id === activeId ? 'bg-surface font-medium shadow-[inset_0_2px_0_var(--accent2)]' : 'text-muted hover:bg-surface/60'}`}
+            className={`flex h-9 ${tab.pinned ? 'w-24' : 'w-52'} min-w-0 items-center rounded-t-xl pr-1 transition-colors ${tab.id === activeId ? 'bg-surface font-medium shadow-[inset_0_2px_0_var(--accent2)]' : 'text-muted hover:bg-surface/60'}`}
+            draggable
+            onDragStart={(e) => e.dataTransfer.setData('text/tab', String(tab.id))}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              const id = Number(e.dataTransfer.getData('text/tab'))
+              if (id && id !== tab.id) browser.run({ type: 'moveTab', id, to: tabs.findIndex((t) => t.id === tab.id) })
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault()
+              browser.run({ type: 'tabMenu', id: tab.id })
+            }}
             onAuxClick={(e) => e.button === 1 && browser.run({ type: 'close', id: tab.id })}
           >
             <button
@@ -219,14 +239,14 @@ function TabStrip({ tabs, activeId }: { tabs: Tab[]; activeId: number }) {
             >
               {tab.loading ? 'Cargando…' : tab.title}
             </button>
-            <button
+            {!tab.pinned && <button
               type="button"
               aria-label={`Cerrar ${tab.title}`}
               className="grid size-6 place-items-center rounded hover:bg-line"
               onClick={() => browser.run({ type: 'close', id: tab.id })}
             >
               <X size={13} />
-            </button>
+            </button>}
           </div>
         ))}
       </div>
@@ -332,6 +352,10 @@ function Viewport({ hidden, children }: { hidden: boolean; children: ReactNode }
 type StartAction = [icon: ReactNode, title: string, hint: string, run: () => void]
 
 function Placeholder({ tab, actions }: { tab: Tab; actions: StartAction[] }) {
+  const [recent, setRecent] = useState<{ url: string; title: string }[]>([])
+  useEffect(() => {
+    void services.history().then((all) => setRecent(all.slice(0, 8)))
+  }, [])
   if (tab.error) {
     return (
       <div role="alert" className="grid h-full content-center justify-items-center gap-3 p-8 text-center">
@@ -360,7 +384,16 @@ function Placeholder({ tab, actions }: { tab: Tab; actions: StartAction[] }) {
           </button>
         ))}
       </div>
-      <p className="text-muted">Ctrl+K todas las órdenes · Ctrl+Shift+C inspeccionar · Ctrl + rueda zoom</p>
+      {recent.length > 0 && (
+        <nav aria-label="Visitadas recientemente" className="grid w-full max-w-2xl gap-2 sm:grid-cols-4">
+          {recent.map((visit) => (
+            <button key={visit.url} type="button" title={visit.url} onClick={() => browser.run({ type: 'navigate', input: visit.url })} className="truncate rounded-md border border-line px-2 py-2 text-left hover:border-accent">
+              {visit.title || visit.url}
+            </button>
+          ))}
+        </nav>
+      )}
+      <p className="mt-3 text-muted">Ctrl+K todas las órdenes · Ctrl+Shift+C inspeccionar · Ctrl + rueda zoom</p>
     </div>
   )
 }

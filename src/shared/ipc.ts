@@ -10,6 +10,7 @@ export interface Tab {
   loading: boolean
   canGoBack: boolean
   canGoForward: boolean
+  pinned: boolean
   error?: string
 }
 
@@ -53,6 +54,9 @@ export type Command =
   | { type: 'find'; text: string; forward: boolean; first: boolean }
   | { type: 'findStop' | 'clearDownloads' | 'clearHistory' | 'clearData' | 'reopen' | 'print' }
   | { type: 'showDownload'; id: number }
+  | { type: 'pin' | 'duplicate' | 'closeOthers' | 'closeRight' | 'tabMenu'; id: number }
+  | { type: 'moveTab'; id: number; to: number }
+  | { type: 'removeBookmark' | 'removeHistory'; url: string }
 
 export interface Bounds {
   x: number
@@ -61,7 +65,7 @@ export interface Bounds {
   height: number
 }
 
-export type MenuAction = 'palette' | 'inspect' | 'debug' | 'find' | 'zoom-in' | 'zoom-out' | 'zoom-reset'
+export type MenuAction = 'palette' | 'inspect' | 'debug' | 'find' | 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'history' | 'downloads' | 'bookmarks'
 
 export interface Api {
   getState(): Promise<State>

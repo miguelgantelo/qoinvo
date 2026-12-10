@@ -6,6 +6,7 @@ interface Entry {
   id: number
   view: WebContentsView
   url: string
+  pinned: boolean
   error?: string
 }
 
@@ -31,7 +32,7 @@ export class Tabs {
   open(url = 'about:blank'): void {
     // No preload: web pages get no bridge into the app.
     const view = new WebContentsView({ webPreferences: { sandbox: true } })
-    const entry: Entry = { id: this.nextId++, view, url }
+    const entry: Entry = { id: this.nextId++, view, url, pinned: false }
     this.entries = [...this.entries, entry]
     this.window.contentView.addChildView(view)
     this.watch(entry, view.webContents)
@@ -51,6 +52,40 @@ export class Tabs {
     if (this.entries.length === 0) return this.open()
     if (this.activeId === id) this.activate(this.entries[Math.min(index, this.entries.length - 1)]!.id)
     else this.onChange()
+  }
+
+  duplicate(id: number): void {
+    const entry = this.entries.find((e) => e.id === id)
+    if (entry) this.open(entry.url)
+  }
+
+  /** Pinned tabs stay grouped at the start; they are not closed by "close others". */
+  pin(id: number): void {
+    const entry = this.entries.find((e) => e.id === id)
+    if (!entry) return
+    entry.pinned = !entry.pinned
+    this.entries = [...this.entries.filter((e) => e.pinned), ...this.entries.filter((e) => !e.pinned)]
+    this.onChange()
+  }
+
+  closeOthers(id: number): void {
+    for (const e of this.entries.filter((e) => e.id !== id && !e.pinned)) this.close(e.id)
+  }
+
+  closeRight(id: number): void {
+    const index = this.entries.findIndex((e) => e.id === id)
+    for (const e of this.entries.slice(index + 1).filter((e) => !e.pinned)) this.close(e.id)
+  }
+
+  /** Moves a tab to a position, never across the pinned/unpinned boundary. */
+  move(id: number, to: number): void {
+    const entry = this.entries.find((e) => e.id === id)
+    if (!entry) return
+    const rest = this.entries.filter((e) => e !== entry)
+    const pinned = rest.filter((e) => e.pinned).length
+    const at = entry.pinned ? Math.min(Math.max(to, 0), pinned) : Math.min(Math.max(to, pinned), rest.length)
+    this.entries = [...rest.slice(0, at), entry, ...rest.slice(at)]
+    this.onChange()
   }
 
   reopen(): void {
@@ -87,11 +122,12 @@ export class Tabs {
   }
 
   snapshot(): Tab[] {
-    return this.entries.map(({ id, view, url, error }) => {
+    return this.entries.map(({ id, view, url, pinned, error }) => {
       const contents = view.webContents
       return {
         id,
         url,
+        pinned,
         error,
         title: url === 'about:blank' ? 'Nueva pestaña' : contents.getTitle() || url,
         loading: contents.isLoading(),

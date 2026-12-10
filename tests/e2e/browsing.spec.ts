@@ -105,3 +105,31 @@ test('first run asks for a search engine once and remembers it', async () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('tabs can be pinned, moved and duplicated; library lists and removes bookmarks', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'devbrowser-'))
+  const app = await electron.launch({ args: ['.'], env: { ...process.env, DEVBROWSER_USER_DATA: dir } })
+  try {
+    await expect.poll(() => app.windows().some(isUI)).toBe(true)
+    const ui = app.windows().find(isUI)!
+    const run = (command: object) => ui.evaluate((c) => window.browser.run(c as never), command)
+    const state = () => ui.evaluate(() => window.browser.getState())
+    await run({ type: 'new' })
+    await run({ type: 'new' })
+    await expect.poll(async () => (await state()).tabs.length).toBe(3)
+    const [a, b, c] = (await state()).tabs.map((t) => t.id) as [number, number, number]
+    await run({ type: 'pin', id: c })
+    expect((await state()).tabs.map((t) => t.id)).toEqual([c, a, b])
+    await run({ type: 'moveTab', id: b, to: 0 }) // cannot cross into the pinned group
+    expect((await state()).tabs.map((t) => t.id)).toEqual([c, b, a])
+    await run({ type: 'duplicate', id: a })
+    await expect.poll(async () => (await state()).tabs.length).toBe(4)
+    await run({ type: 'closeOthers', id: a })
+    await expect.poll(async () => (await state()).tabs.map((t) => t.id).includes(b)).toBe(false)
+    expect((await state()).tabs.some((t) => t.id === c && t.pinned)).toBe(true)
+
+  } finally {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

@@ -24,6 +24,10 @@ export class History {
     this.store.set('history', [{ url, title }, ...list.filter((v) => v.url !== url)].slice(0, LIMIT))
   }
 
+  remove(url: string): void {
+    this.store.set('history', this.list().filter((v) => v.url !== url))
+  }
+
   clear(): void {
     this.store.set('history', [])
   }
