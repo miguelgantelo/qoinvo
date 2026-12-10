@@ -1,23 +1,52 @@
 const vscode = require('vscode')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
 const { spawn } = require('node:child_process')
 
 const config = () => vscode.workspace.getConfiguration('qoinvo')
+let log
+
+// VS Code started from a launcher often lacks ~/.local/bin in PATH, so look in the usual install places first.
+function executable() {
+  const chosen = config().get('path')
+  if (chosen) return chosen
+  const home = os.homedir()
+  const known =
+    process.platform === 'win32'
+      ? [path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Qoinvo', 'Qoinvo.exe')]
+      : process.platform === 'darwin'
+        ? ['/Applications/Qoinvo.app/Contents/MacOS/Qoinvo']
+        : [path.join(home, '.local/bin/qoinvo'), path.join(home, '.local/share/qoinvo/qoinvo'), '/opt/Qoinvo/qoinvo', '/usr/bin/qoinvo']
+  return known.find((file) => fs.existsSync(file)) ?? 'qoinvo'
+}
 
 // Only http(s) URLs go to the browser; the executable is spawned without a shell.
 function open(url) {
   if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) return vscode.window.showErrorMessage(`Qoinvo: not an http(s) URL: ${url}`)
-  const child = spawn(config().get('path'), [new URL(url).href], { detached: true, stdio: 'ignore' })
-  child.on('error', (err) => vscode.window.showErrorMessage(`Qoinvo could not start (${err.message}). Set "qoinvo.path".`))
+  const exe = executable()
+  const target = new URL(url).href
+  log.appendLine(`open ${target} with ${exe}`)
+  const child = spawn(exe, [target], { detached: true, stdio: 'ignore' })
+  child.on('error', (err) => {
+    log.appendLine(`failed: ${err.message}`)
+    vscode.window.showErrorMessage(`Qoinvo could not start (${err.message}). Set "qoinvo.path" to the Qoinvo executable.`)
+  })
+  child.on('spawn', () => vscode.window.setStatusBarMessage(`Qoinvo → ${target}`, 3000))
   child.unref()
 }
 
 exports.activate = (context) => {
-  const bar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 0)
+  log = vscode.window.createOutputChannel('Qoinvo')
+  const bar = vscode.window.createStatusBarItem('qoinvo.open', vscode.StatusBarAlignment.Left, 1000)
+  bar.name = 'Qoinvo'
   bar.text = '$(globe) Qoinvo'
   bar.tooltip = 'Open dev server in Qoinvo (Ctrl+Alt+Q)'
   bar.command = 'qoinvo.openDefault'
   bar.show()
+  log.appendLine('Qoinvo extension active')
   context.subscriptions.push(
+    log,
     bar,
     vscode.commands.registerCommand('qoinvo.openDefault', () => open(config().get('url'))),
     vscode.commands.registerCommand('qoinvo.open', async () => {
