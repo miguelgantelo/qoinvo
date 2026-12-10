@@ -8,3 +8,4 @@ playwright-report/
 .env.*
 *.db
 *.log
+qoinvo-web/
