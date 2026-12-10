@@ -21,13 +21,15 @@ import { Devices } from './devices'
 import { Inspector } from './inspector'
 import type { InspectRequest } from '../shared/inspect'
 import { openStore } from './store'
-import { Tabs } from './tabs'
+import { Tabs, type TabHistory } from './tabs'
 import { pageMenu } from './pageMenu'
 import { exportBookmarks, mergeBookmarks, parseBookmarks } from '../shared/bookmarks'
 
 interface Session {
   urls: string[]
   active: number
+  pinned?: boolean[]
+  history?: (TabHistory | null)[]
 }
 
 // Tests point this at a temp dir so they never touch the real profile.
@@ -171,7 +173,9 @@ app.whenReady().then(async () => {
     const kept = next.tabs.filter((t) => !t.private)
     store.set('session', {
       urls: kept.map((t) => t.url),
-      active: Math.max(0, kept.findIndex((t) => t.id === next.activeId))
+      active: Math.max(0, kept.findIndex((t) => t.id === next.activeId)),
+      pinned: kept.map((t) => t.pinned),
+      history: tabs.histories()
     } satisfies Session)
     window.webContents.send('state', next)
     devices.follow(next.tabs.find((t) => t.id === next.activeId)?.url ?? 'about:blank')
@@ -471,7 +475,9 @@ app.whenReady().then(async () => {
   // Before any page loads, so content scripts apply to restored tabs.
   await extensions.loadAll()
   const saved = store.get<Session>('session', { urls: [], active: 0 })
-  for (const url of saved.urls.length ? saved.urls : [home]) tabs.open(url)
+  const urls = saved.urls.length ? saved.urls : [home]
+  urls.forEach((url, i) => tabs.open(url, false, saved.history?.[i] ?? undefined))
+  saved.pinned?.forEach((pinned, i) => pinned && tabs.pin(tabs.snapshot()[i]!.id))
   const restored = tabs.snapshot()[saved.active]
   if (restored) tabs.activate(restored.id)
   const launchUrl = externalUrl(process.argv)

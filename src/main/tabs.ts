@@ -11,8 +11,18 @@ interface Entry {
   private: boolean
   favicon?: string
   error?: string
+  /** Saved history being loaded; it is what gets saved again until the restore finishes. */
+  restoring?: TabHistory
 }
 
+/** Back/forward list of a tab, as saved between runs. */
+export interface TabHistory {
+  entries: { url: string; title: string; pageState?: string }[]
+  index: number
+}
+
+const MAX_HISTORY_ENTRIES = 30
+const MAX_PAGE_STATE = 20_000
 const ABORTED = -3
 const PRIVATE_PARTITION = 'qoinvo-private'
 const MAX_FAVICON_BYTES = 64 * 1024
@@ -34,7 +44,7 @@ export class Tabs {
     private readonly onCreate: (contents: WebContents, isPrivate: boolean) => void = () => {}
   ) {}
 
-  open(url = 'about:blank', isPrivate = false): void {
+  open(url = 'about:blank', isPrivate = false, restore?: TabHistory): void {
     // No preload: web pages get no bridge into the app. A partition without "persist:" lives in memory only.
     if (isPrivate) this.lockPrivateSession()
     const view = new WebContentsView({ webPreferences: { sandbox: true, ...(isPrivate && { partition: PRIVATE_PARTITION }) } })
@@ -43,8 +53,38 @@ export class Tabs {
     this.window.contentView.addChildView(view)
     this.watch(entry, view.webContents)
     this.onCreate(view.webContents, isPrivate)
-    this.load(entry, url)
+    if (restore) this.restore(entry, restore)
+    else this.load(entry, url)
     this.activate(entry.id)
+  }
+
+  /** Back/forward list of every normal tab, in tab order, for the saved session. Page state (scroll, forms) is kept only when small. */
+  histories(): (TabHistory | null)[] {
+    return this.entries.filter((e) => !e.private).map(({ view, restoring }) => {
+      if (restoring) return restoring
+      const nav = view.webContents.navigationHistory
+      const all = nav.getAllEntries()
+      if (all.length < 2) return null
+      const from = Math.max(0, nav.getActiveIndex() - MAX_HISTORY_ENTRIES + 1)
+      const entries = all.slice(from, from + MAX_HISTORY_ENTRIES).map(({ url, title, pageState }) => ({
+        url,
+        title,
+        ...(pageState && pageState.length <= MAX_PAGE_STATE && { pageState })
+      }))
+      return { entries, index: nav.getActiveIndex() - from }
+    })
+  }
+
+  private restore(entry: Entry, history: TabHistory): void {
+    const entries = history.entries.filter((e) => /^(https?|file):/.test(e.url))
+    const index = Math.min(Math.max(history.index, 0), entries.length - 1)
+    if (entries.length === 0) return this.load(entry, entry.url)
+    entry.restoring = { entries, index }
+    this.update(entry, { url: entries[index]!.url, error: undefined })
+    entry.view.webContents.navigationHistory
+      .restore({ entries, index })
+      .catch(() => this.load(entry, entry.url))
+      .finally(() => (entry.restoring = undefined))
   }
 
   close(id: number): void {

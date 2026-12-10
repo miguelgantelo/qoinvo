@@ -191,3 +191,44 @@ test('a popup opened from a private tab is private too, and permission checks ar
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('the back/forward list and pinned tabs survive a restart', async () => {
+  const server = createServer((req, res) => {
+    res.setHeader('content-type', 'text/html')
+    res.end(`<title>Pagina ${req.url}</title><p>${req.url}</p>`)
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const site = `127.0.0.1:${(server.address() as AddressInfo).port}`
+  const dir = mkdtempSync(join(tmpdir(), 'devbrowser-'))
+  const launch = () => electron.launch({ args: ['.'], env: { ...process.env, DEVBROWSER_USER_DATA: dir } })
+  let app = await launch()
+  try {
+    await expect.poll(() => app.windows().some(isUI)).toBe(true)
+    let ui = app.windows().find(isUI)!
+    for (const path of ['/uno', '/dos', '/tres']) {
+      await ui.getByLabel('Dirección').fill(site + path)
+      await ui.getByLabel('Dirección').press('Enter')
+      await expect(ui.getByRole('tab', { name: `Pagina ${path}` })).toBeVisible()
+    }
+    const first = ((await ui.evaluate(() => window.browser.getState())) as State).tabs[0]!
+    await ui.evaluate((id) => window.browser.run({ type: 'pin', id }), first.id)
+    await expect.poll(async () => ((await ui.evaluate(() => window.browser.getState())) as State).tabs[0]?.pinned).toBe(true)
+
+    await app.close()
+    app = await launch()
+    await expect.poll(() => app.windows().some(isUI)).toBe(true)
+    ui = app.windows().find(isUI)!
+    const state = () => ui.evaluate(() => window.browser.getState()) as Promise<State>
+    await expect(ui.getByRole('tab', { name: 'Pagina /tres' })).toBeVisible()
+    expect((await state()).tabs[0]?.pinned).toBe(true)
+
+    await ui.evaluate(() => window.browser.run({ type: 'back' }))
+    await expect(ui.getByRole('tab', { name: 'Pagina /dos' })).toBeVisible()
+    await ui.evaluate(() => window.browser.run({ type: 'back' }))
+    await expect(ui.getByRole('tab', { name: 'Pagina /uno' })).toBeVisible()
+  } finally {
+    await app.close()
+    server.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
