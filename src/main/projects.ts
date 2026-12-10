@@ -25,7 +25,7 @@ export class Projects {
 
   open(path: string): Project {
     const root = realpathSync(path)
-    if (!statSync(root).isDirectory()) throw new Error('Not a folder')
+    if (!statSync(root).isDirectory()) throw new Error('No es una carpeta')
     this.stop()
     this.root = root
     this.output = ''
@@ -46,13 +46,13 @@ export class Projects {
 
   /** Resolves a path and refuses anything outside the open project, symlinks included. */
   private inside(file: string): string {
-    if (!this.root) throw new Error('No project is open')
+    if (!this.root) throw new Error('No hay ningún proyecto abierto')
     const full = realpathSync(resolve(this.root, file))
     const rel = relative(this.root, full)
-    if (rel.startsWith('..') || isAbsolute(rel)) throw new Error('File is outside the project')
+    if (rel.startsWith('..') || isAbsolute(rel)) throw new Error('El archivo está fuera del proyecto')
     // Writing there could plant hooks that git later executes.
-    if (rel.split(sep).includes('.git')) throw new Error('Refusing to touch git internals')
-    if (SECRET.test(basename(full))) throw new Error('Refusing to open a file that may hold secrets')
+    if (rel.split(sep).includes('.git')) throw new Error('Se rechaza tocar los archivos internos de git')
+    if (SECRET.test(basename(full))) throw new Error('Se rechaza abrir un archivo que puede contener secretos')
     return full
   }
 
@@ -72,7 +72,7 @@ export class Projects {
 
   read(file: string): string {
     const full = this.inside(file)
-    if (statSync(full).size > 300_000) throw new Error('File is too large')
+    if (statSync(full).size > 300_000) throw new Error('El archivo es demasiado grande')
     return readFileSync(full, 'utf8')
   }
 
@@ -82,7 +82,7 @@ export class Projects {
     if (viteFile) return this.inside(viteFile.split('?')[0]!)
     const parsed = new URL(url)
     if (parsed.protocol === 'file:') return this.inside(fileURLToPath(parsed))
-    if (!['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname)) throw new Error('Stylesheet is not served from this machine')
+    if (!['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname)) throw new Error('La hoja de estilos no se sirve desde este equipo')
     const path = decodeURIComponent(parsed.pathname).replace(/^\/+/, '')
     for (const dir of ['', 'public', 'src']) {
       try {
@@ -91,12 +91,12 @@ export class Projects {
         // Try the next conventional web root.
       }
     }
-    throw new Error(`No file in the project matches ${parsed.pathname}`)
+    throw new Error(`Ningún archivo del proyecto coincide con ${parsed.pathname}`)
   }
 
   previewCssEdit(source: SheetSource, edit: CssEdit): Preview {
     const full = this.sheetFile(source)
-    if (extname(full) !== '.css') throw new Error(`Only plain CSS and CSS modules can be edited, not ${basename(full)}`)
+    if (extname(full) !== '.css') throw new Error(`Solo se puede editar CSS plano y módulos CSS, no ${basename(full)}`)
     const before = readFileSync(full, 'utf8')
     return this.preview(full, before, editCss(before, edit, full.endsWith('.module.css')))
   }
@@ -112,14 +112,14 @@ export class Projects {
 
   apply({ file, before, after }: Preview): void {
     const full = this.inside(file)
-    if (readFileSync(full, 'utf8') !== before) throw new Error('The file changed since the preview; preview again')
+    if (readFileSync(full, 'utf8') !== before) throw new Error('El archivo cambió desde la vista previa; vuelve a previsualizar')
     writeFileSync(full, after)
   }
 
   /* Development command. ponytail: pipes, not a PTY; add node-pty if interactive tools are needed. */
 
   start(command: string): void {
-    if (!this.root) throw new Error('No project is open')
+    if (!this.root) throw new Error('No hay ningún proyecto abierto')
     this.stop()
     this.output = `$ ${command}\n`
     const child = spawn(command, { cwd: this.root, shell: true, detached: true })
@@ -156,7 +156,7 @@ export class Projects {
   /* Git */
 
   private async git(...args: string[]): Promise<string> {
-    if (!this.root) throw new Error('No project is open')
+    if (!this.root) throw new Error('No hay ningún proyecto abierto')
     const { stdout } = await exec('git', args, { cwd: this.root, maxBuffer: 5_000_000 })
     return stdout
   }
@@ -181,7 +181,7 @@ export class Projects {
   }
 
   async gitCommit(files: string[], message: string): Promise<string> {
-    if (!files.length || !message.trim()) throw new Error('Select files and write a message')
+    if (!files.length || !message.trim()) throw new Error('Selecciona archivos y escribe un mensaje')
     await this.git('add', '--', ...files)
     return this.git('commit', '-m', message, '--', ...files)
   }

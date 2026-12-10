@@ -38,9 +38,9 @@ describe('source editing', () => {
   })
 
   test('refuses missing or ambiguous rules and unsafe values', () => {
-    expect(() => editCss(css, { selector: '.nope', media: '', changes: [['color', 'x']] })).toThrow(/not found/)
-    expect(() => editCss('a{}\na{}', { selector: 'a', media: '', changes: [['color', 'x']] })).toThrow(/2 rules/)
-    expect(() => editCss(css, { selector: '.card', media: '', changes: [['color', 'red} body{x:y']] })).toThrow(/Invalid/)
+    expect(() => editCss(css, { selector: '.nope', media: '', changes: [['color', 'x']] })).toThrow(/No se encontró/)
+    expect(() => editCss('a{}\na{}', { selector: 'a', media: '', changes: [['color', 'x']] })).toThrow(/2 reglas/)
+    expect(() => editCss(css, { selector: '.card', media: '', changes: [['color', 'red} body{x:y']] })).toThrow(/no válida/)
   })
 
   test('maps CSS module hashes back to authored class names', () => {
@@ -56,7 +56,7 @@ describe('source editing', () => {
     const reply = 'Fix:\n```edit src/a.css\n<<<<<<< SEARCH\ncolor: red;\n=======\ncolor: blue;\n>>>>>>> REPLACE\n```\n'
     expect(parseProposals(reply)).toEqual([{ file: 'src/a.css', search: 'color: red;', replace: 'color: blue;' }])
     expect(replaceOnce('x { color: red; }', 'color: red;', 'color: $&;')).toBe('x { color: $&; }')
-    expect(() => replaceOnce('aa', 'a', 'b')).toThrow(/2 times/)
-    expect(() => replaceOnce('aa', 'z', 'b')).toThrow(/0 times/)
+    expect(() => replaceOnce('aa', 'a', 'b')).toThrow(/2 veces/)
+    expect(() => replaceOnce('aa', 'z', 'b')).toThrow(/0 veces/)
   })
 })

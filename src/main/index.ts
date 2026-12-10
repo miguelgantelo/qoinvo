@@ -384,7 +384,7 @@ app.whenReady().then(async () => {
     copyText: (text) => clipboard.writeText(text)
   }
   ipcMain.handle('call', (e, method: string, args: unknown[]) => {
-    if (!fromUI(e.sender) || !Object.hasOwn(handlers, method)) throw new Error('Not allowed')
+    if (!fromUI(e.sender) || !Object.hasOwn(handlers, method)) throw new Error('No permitido')
     return (handlers[method as keyof Handlers] as (...a: unknown[]) => unknown)(...args)
   })
   const menu = (action: MenuAction) => () => {

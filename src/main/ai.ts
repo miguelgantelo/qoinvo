@@ -33,7 +33,7 @@ export class Ai {
   save(config: Config, key: string): AiSettings {
     const provider = config.provider === 'openai' ? 'openai' : 'anthropic'
     const baseUrl = String(config.baseUrl).trim().replace(/\/+$/, '')
-    if (baseUrl && !isSafe(baseUrl)) throw new Error('The base URL must use https, or http on localhost')
+    if (baseUrl && !isSafe(baseUrl)) throw new Error('La URL base debe usar https, o http en localhost')
     const previous = this.config()
     // A saved key must never be sent to a different destination.
     if (previous.provider !== provider || previous.baseUrl !== baseUrl) this.setKey('')
@@ -57,26 +57,26 @@ export class Ai {
   async ask(prompt: string): Promise<string> {
     const { provider, model, baseUrl } = this.config()
     const apiKey = this.key()
-    if (!model) throw new Error('Choose a model first')
+    if (!model) throw new Error('Elige un modelo primero')
 
     if (provider === 'anthropic') {
-      if (!apiKey) throw new Error('Add your API key first')
+      if (!apiKey) throw new Error('Añade primero tu clave de API')
       const client = new Anthropic({ apiKey, ...(baseUrl && { baseURL: baseUrl }) })
       const message = await client.messages.create({ model, max_tokens: 16_000, system: SYSTEM, messages: [{ role: 'user', content: prompt }] })
       return message.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n')
     }
 
-    if (!baseUrl) throw new Error('Set the base URL of your OpenAI-compatible server')
+    if (!baseUrl) throw new Error('Indica la URL base de tu servidor compatible con OpenAI')
     const response = await fetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
       redirect: 'error',
       headers: { 'content-type': 'application/json', ...(apiKey && { authorization: `Bearer ${apiKey}` }) },
       body: JSON.stringify({ model, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: prompt }] })
     })
-    if (!response.ok) throw new Error(`Provider answered ${response.status}`)
+    if (!response.ok) throw new Error(`El proveedor respondió ${response.status}`)
     const data = (await response.json()) as { choices?: { message?: { content?: string } }[] }
     const text = data.choices?.[0]?.message?.content
-    if (!text) throw new Error('Provider returned no text')
+    if (!text) throw new Error('El proveedor no devolvió texto')
     return text
   }
 }

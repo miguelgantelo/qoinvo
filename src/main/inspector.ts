@@ -112,7 +112,7 @@ export class Inspector {
   }
 
   private async send(method: string, params?: object): Promise<any> {
-    if (!this.target || this.target.isDestroyed()) throw new Error('No page is being inspected')
+    if (!this.target || this.target.isDestroyed()) throw new Error('No hay ninguna página en inspección')
     return this.target.debugger.sendCommand(method, params)
   }
 
@@ -156,7 +156,7 @@ export class Inspector {
 
   private async source(id: string): Promise<SheetSource> {
     const sheet = this.sheets.get(id)
-    if (!sheet) throw new Error('Stylesheet is gone; refresh the inspector')
+    if (!sheet) throw new Error('La hoja de estilos ya no existe; actualiza el inspector')
     let viteFile = ''
     if (sheet.owner) {
       const { node } = await this.send('DOM.describeNode', { backendNodeId: sheet.owner })

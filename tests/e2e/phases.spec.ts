@@ -141,9 +141,9 @@ test('project panel runs a command, shows git changes and commits', async () => 
   await side.getByRole('button', { name: 'Confirmar seleccionados' }).click()
   await expect.poll(() => execFileSync('git', ['log', '--oneline'], { cwd: project }).toString()).toContain('from the browser')
 
-  await expect(ui.evaluate(() => window.browser.call('readFile', '.env'))).rejects.toThrow(/secrets/)
-  await expect(ui.evaluate(() => window.browser.call('readFile', '/etc/hostname'))).rejects.toThrow(/outside/)
-  await expect(ui.evaluate(() => window.browser.call('readFile', '.git/config'))).rejects.toThrow(/git internals/)
+  await expect(ui.evaluate(() => window.browser.call('readFile', '.env'))).rejects.toThrow(/secretos/)
+  await expect(ui.evaluate(() => window.browser.call('readFile', '/etc/hostname'))).rejects.toThrow(/fuera del proyecto/)
+  await expect(ui.evaluate(() => window.browser.call('readFile', '.git/config'))).rejects.toThrow(/internos de git/)
 })
 
 test('debug panel records console and network and runs the diagnostics', async () => {
@@ -166,7 +166,7 @@ test('debug panel records console and network and runs the diagnostics', async (
 
   await debug().getByRole('button', { name: 'Velocidad' }).click()
   await debug().getByRole('button', { name: 'Medir página' }).click()
-  await expect(debug()).toContainText('Time to first byte')
+  await expect(debug()).toContainText('Tiempo hasta el primer byte')
 
   await debug().getByRole('button', { name: 'CSS sin usar' }).click()
   await debug().getByRole('button', { name: 'Buscar selectores sin usar' }).click()
@@ -208,6 +208,7 @@ test('assistant sends only the reviewed text and applies a change after approval
 test('command palette runs a command', async () => {
   await app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.items[0]!.submenu!.items.find((i) => i.label === 'Paleta de órdenes')!.click())
   await ui.getByLabel('Orden', { exact: true }).fill('depur')
+  await expect(ui.getByRole('option')).toHaveCount(1)
   await ui.getByLabel('Orden', { exact: true }).press('Enter')
   await expect(debug()).toBeVisible()
 })

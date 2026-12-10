@@ -35,12 +35,12 @@ export function editCss(css: string, edit: CssEdit, cssModule = false): string {
   root.walkRules((rule) => {
     if (normalize(rule.selector) === selector && normalize(mediaOf(rule)) === normalize(edit.media)) matches.push(rule)
   })
-  if (matches.length === 0) throw new Error(`Rule "${selector}" not found in the file`)
-  if (matches.length > 1) throw new Error(`${matches.length} rules match "${selector}"; not guessing which one`)
+  if (matches.length === 0) throw new Error(`No se encontró la regla "${selector}" en el archivo`)
+  if (matches.length > 1) throw new Error(`${matches.length} reglas coinciden con "${selector}"; no se adivina cuál`)
 
   const rule = matches[0]!
   for (const [property, value] of edit.changes) {
-    if (!/^-{0,2}[a-z][\w-]*$/i.test(property) || /[{};]/.test(value)) throw new Error(`Invalid declaration ${property}: ${value}`)
+    if (!/^-{0,2}[a-z][\w-]*$/i.test(property) || /[{};]/.test(value)) throw new Error(`Declaración no válida ${property}: ${value}`)
     const existing = rule.nodes.filter((n) => n.type === 'decl' && n.prop === property).at(-1)
     if (existing?.type === 'decl') existing.value = value
     else {
@@ -74,6 +74,6 @@ export function parseProposals(reply: string): Proposal[] {
 
 export function replaceOnce(content: string, search: string, replace: string): string {
   const count = search ? content.split(search).length - 1 : 0
-  if (count !== 1) throw new Error(`Search text found ${count} times; it must appear exactly once`)
+  if (count !== 1) throw new Error(`El texto buscado aparece ${count} veces; debe aparecer exactamente una`)
   return content.replace(search, () => replace)
 }

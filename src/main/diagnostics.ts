@@ -13,7 +13,7 @@ const RESPONSIVE = `(() => {
   const add = (kind, severity, el, message) => issues.length < 100 && issues.push({ kind, severity, selector: el ? selector(el) : 'html', message })
   const width = document.documentElement.clientWidth
   const extra = document.documentElement.scrollWidth - width
-  if (extra > 1) add('horizontal-overflow', 'error', null, 'Page scrolls ' + extra + 'px sideways')
+  if (extra > 1) add('horizontal-overflow', 'error', null, 'La página se desplaza ' + extra + 'px en horizontal')
   const clipped = (el) => {
     for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible') return true
     return false
@@ -24,12 +24,12 @@ const RESPONSIVE = `(() => {
     const style = getComputedStyle(el)
     const parent = el.parentElement.getBoundingClientRect()
     if ((rect.right > width + 1 || rect.left < -1) && !clipped(el) && !(parent.right > width + 1))
-      add('outside-viewport', 'error', el, 'Extends from ' + Math.round(rect.left) + ' to ' + Math.round(rect.right) + 'px, viewport is ' + width + 'px')
+      add('outside-viewport', 'error', el, 'Se extiende de ' + Math.round(rect.left) + ' a ' + Math.round(rect.right) + 'px; el viewport mide ' + width + 'px')
     if (el.localName === 'img' && parent.width && rect.width > parent.width + 1)
-      add('image-overflow', 'warning', el, 'Image is ' + Math.round(rect.width) + 'px inside a ' + Math.round(parent.width) + 'px container')
+      add('image-overflow', 'warning', el, 'La imagen mide ' + Math.round(rect.width) + 'px dentro de un contenedor de ' + Math.round(parent.width) + 'px')
     const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())
     if (hasText && el.clientWidth && el.scrollWidth > el.clientWidth + 1 && !['auto', 'scroll'].includes(style.overflowX))
-      add('text-overflow', 'warning', el, style.textOverflow === 'ellipsis' ? 'Text is truncated' : 'Text is wider than its box')
+      add('text-overflow', 'warning', el, style.textOverflow === 'ellipsis' ? 'El texto está truncado' : 'El texto es más ancho que su caja')
   }
   const hidden = [...document.querySelectorAll('[id], nav, header, main, aside, footer, button')]
     .filter((el) => !el.getClientRects().length || getComputedStyle(el).visibility === 'hidden')
@@ -59,20 +59,20 @@ const PERFORMANCE = `new Promise((resolve) => {
     const nav = performance.getEntriesByType('navigation')[0]
     const paint = performance.getEntriesByName('first-contentful-paint')[0]
     const timings = nav ? [
-      ['Time to first byte', nav.responseStart], ['DOM interactive', nav.domInteractive],
-      ['First contentful paint', paint ? paint.startTime : 0], ['DOMContentLoaded', nav.domContentLoadedEventEnd], ['Load', nav.loadEventEnd]
+      ['Tiempo hasta el primer byte', nav.responseStart], ['DOM interactivo', nav.domInteractive],
+      ['Primer pintado con contenido', paint ? paint.startTime : 0], ['DOMContentLoaded', nav.domContentLoadedEventEnd], ['Carga', nav.loadEventEnd]
     ].map(([k, v]) => [k, Math.round(v)]) : []
     const resources = performance.getEntriesByType('resource')
       .map((r) => ({ url: r.name, type: r.initiatorType, duration: Math.round(r.duration), size: r.transferSize }))
       .sort((a, b) => b.duration - a.duration).slice(0, 50)
     const warnings = []
     const nodes = document.getElementsByTagName('*').length
-    if (nodes > 1500) warnings.push('Large DOM: ' + nodes + ' elements')
-    if (longTasks) warnings.push(longTasks + ' long task(s) over 50ms')
+    if (nodes > 1500) warnings.push('DOM grande: ' + nodes + ' elementos')
+    if (longTasks) warnings.push(longTasks + ' tarea(s) larga(s) de más de 50 ms')
     const heavy = resources.filter((r) => r.size > 500000).length
-    if (heavy) warnings.push(heavy + ' resource(s) over 500 kB')
+    if (heavy) warnings.push(heavy + ' recurso(s) de más de 500 kB')
     const unsized = [...document.images].filter((i) => !i.getAttribute('width') || !i.getAttribute('height')).length
-    if (unsized) warnings.push(unsized + ' image(s) without width and height (layout shift)')
+    if (unsized) warnings.push(unsized + ' imagen(es) sin width y height (salto de diseño)')
     resolve({ timings, longTasks, resources, warnings })
   }, 100)
 })`
