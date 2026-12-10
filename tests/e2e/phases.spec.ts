@@ -190,6 +190,7 @@ test('assistant sends only the reviewed text and applies a change after approval
   await ui.getByRole('combobox', { name: 'Proveedor' }).selectOption('openai')
   await ui.getByLabel('Modelo').fill('fake')
   await ui.getByLabel('URL base').fill(`http://${site}/v1`)
+  await ui.getByLabel('Revisar y editar el texto exacto antes de cada envío').check()
   await ui.getByRole('button', { name: 'Guardar proveedor' }).click()
   await expect(ui.getByRole('status').filter({ hasText: 'Guardado' })).toBeVisible()
   await ui.getByRole('button', { name: 'Ajustes', exact: true }).click()
@@ -206,6 +207,24 @@ test('assistant sends only the reviewed text and applies a change after approval
   expect(css()).toBe(CSS)
   await side.getByRole('button', { name: 'Aprobar y aplicar' }).click()
   await expect.poll(css).toContain('.never { color: blue }')
+})
+
+test('by default the assistant sends straight away and shows the reply in the chat', async () => {
+  await openProject()
+  await ui.getByRole('button', { name: 'Ajustes', exact: true }).click()
+  await ui.getByRole('combobox', { name: 'Proveedor' }).selectOption('openai')
+  await ui.getByLabel('Modelo').fill('fake')
+  await ui.getByLabel('URL base').fill(`http://${site}/v1`)
+  await ui.getByRole('button', { name: 'Guardar proveedor' }).click()
+  await expect(ui.getByRole('status').filter({ hasText: 'Guardado' })).toBeVisible()
+  await ui.getByRole('button', { name: 'Ajustes', exact: true }).click()
+  await ui.getByRole('button', { name: 'Asistente de IA' }).click()
+  const side = panel('Asistente de IA')
+  await side.getByLabel('Pregunta').fill('why red?')
+  await side.getByLabel('Pregunta').press('Enter')
+  await expect(side.getByLabel('Datos a enviar')).toHaveCount(0)
+  await expect(side.getByLabel('Respuesta')).toBeVisible()
+  expect(JSON.parse(sent).messages[1].content).toContain('why red?')
 })
 
 test('command palette runs a command', async () => {

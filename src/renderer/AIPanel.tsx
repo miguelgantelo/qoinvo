@@ -1,5 +1,5 @@
 import { Settings2 } from 'lucide-react'
-import { AI_SAVED } from './AISettings'
+import { AI_SAVED, reviewBeforeSend } from './AISettings'
 import { useEffect, useRef, useState } from 'react'
 import { useResize } from './useResize'
 import { errorText, services, type AiSettings, type Preview } from '../shared/services'
@@ -73,14 +73,25 @@ export function AIPanel({ url, selection, onConfigure }: { url: string; selectio
   const prepare = () => {
     if (!question.trim() || busy) return
     setBusy(true)
-    void build()
-      .then(setPayload, (reason) => say({ role: 'error', text: errorText(reason) }))
-      .finally(() => setBusy(false))
+    void build().then(
+      (text) => {
+        if (reviewBeforeSend()) {
+          setPayload(text)
+          setBusy(false)
+        } else dispatch(text)
+      },
+      (reason) => {
+        say({ role: 'error', text: errorText(reason) })
+        setBusy(false)
+      }
+    )
   }
 
   const send = () => {
-    if (payload === null) return
-    const sent = payload
+    if (payload !== null) dispatch(payload)
+  }
+
+  const dispatch = (sent: string) => {
     const asked = question
     setPayload(null)
     setQuestion('')
