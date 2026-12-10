@@ -41,6 +41,9 @@ else {
 }
 
 // One window: a second launch (VS Code, a shortcut) hands its URL to the running one.
+// Search engines treat "qoinvo/x Electron/x" as a bot and serve a challenge that reloads by itself.
+app.userAgentFallback = app.userAgentFallback.replace(/\s(qoinvo|Electron)\/\S+/gi, '')
+
 const primary = app.requestSingleInstanceLock()
 if (!primary) app.quit()
 
