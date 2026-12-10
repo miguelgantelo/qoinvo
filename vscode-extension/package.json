@@ -45,6 +45,11 @@
           "default": "http://localhost:3000",
           "description": "URL opened by “Open dev server”."
         },
+        "qoinvo.detectPort": {
+          "type": "boolean",
+          "default": true,
+          "description": "If nothing is listening on the configured localhost port, open the first common dev-server port that is (5173, 3000, 4321, 4200, 8080…)."
+        },
         "qoinvo.openOnDebug": {
           "type": "boolean",
           "default": false,
