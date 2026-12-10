@@ -44,6 +44,8 @@ export type InspectRequest =
   | { type: 'overlay'; id: number; kind: Overlay; on: boolean }
   /** Sets an inline style (empty removes it) and returns the previous one. */
   | { type: 'style'; id: number; property: string; value: string }
+  /** Reads the element's class attribute, or replaces it when value is given (live only, nothing is saved). Returns the previous value. */
+  | { type: 'classes'; id: number; value?: string }
   | { type: 'html'; id: number }
   | { type: 'selector'; id: number }
   | { type: 'source'; sheet: string }
@@ -84,7 +86,7 @@ interface CdpRuleMatch {
     styleSheetId?: string
     media?: { text: string }[]
     selectorList: {
-      selectors: { text: string; specificity?: { a: number; b: number; c: number }; range?: { startLine: number } }[]
+      selectors: { text: string; specificity?: { a: number; b: number; c: number }; range?: { startLine: number; startColumn?: number } }[]
     }
     style: CdpStyle
   }
@@ -105,7 +107,10 @@ function declarations(style: CdpStyle): CdpProperty[] {
 }
 
 /** Matched styles in precedence order (highest first), marking what actually applies. */
-export function cascade(matched: CdpMatched, sheetName: (id: string) => string = () => ''): Rule[] {
+/** Where a rule was written before compilation ("file:line" from a source map), if known. */
+export type Original = (sheet: string, line: number, column: number) => string | undefined
+
+export function cascade(matched: CdpMatched, sheetName: (id: string) => string = () => '', original?: Original): Rule[] {
   const levels = [matched, ...(matched.inherited ?? [])]
   const won = new Set<string>()
   const result: Rule[] = []
@@ -145,13 +150,13 @@ export function cascade(matched: CdpMatched, sheetName: (id: string) => string =
           status: p.disabled ? 'disabled' : p.parsedOk === false ? 'invalid' : active.has(p) ? 'active' : 'overridden'
         }))
       if (list.length === 0) continue
-      result.push({ ...describe(match, sheetName), inherited, declarations: list })
+      result.push({ ...describe(match, sheetName, original), inherited, declarations: list })
     }
   })
   return result
 }
 
-function describe(match: CdpRuleMatch | undefined, sheetName: (id: string) => string) {
+function describe(match: CdpRuleMatch | undefined, sheetName: (id: string) => string, original?: Original) {
   if (!match) return { selector: 'element.style', specificity: '', source: '', media: '' }
   const { rule } = match
   const selector = rule.selectorList.selectors[match.matchingSelectors[0] ?? 0]!
@@ -160,7 +165,7 @@ function describe(match: CdpRuleMatch | undefined, sheetName: (id: string) => st
   return {
     selector: rule.selectorList.selectors.map((x) => x.text).join(', '),
     specificity: s ? `${s.a},${s.b},${s.c}` : '',
-    source: rule.origin === 'user-agent' ? 'user agent' : file && `${file}:${(selector.range?.startLine ?? 0) + 1}`,
+    source: rule.origin === 'user-agent' ? 'user agent' : (rule.styleSheetId && original?.(rule.styleSheetId, selector.range?.startLine ?? 0, selector.range?.startColumn ?? 0)) || (file && `${file}:${(selector.range?.startLine ?? 0) + 1}`),
     media: rule.media?.map((m) => m.text).join(' and ') ?? '',
     ...(rule.origin === 'regular' && rule.styleSheetId && { sheet: rule.styleSheetId })
   }

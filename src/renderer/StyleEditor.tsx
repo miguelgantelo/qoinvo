@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { apply, current, redo, toCss, undo, type Change, type History } from '../shared/edits'
 import type { Details, InspectRequest } from '../shared/inspect'
 import { errorText, services, type Preview, type SheetSource } from '../shared/services'
@@ -50,6 +50,10 @@ export function StyleEditor({ id, details, history, onHistory, reload }: Props) 
   const [message, setMessage] = useState('')
   const [preview, setPreview] = useState<Preview | null>(null)
   const [target, setTarget] = useState(0)
+  const [classes, setClasses] = useState('')
+  useEffect(() => {
+    void inspect<string>({ type: 'classes', id }).then(setClasses, () => {})
+  }, [id, details])
   const computed = new Map(details.computed)
   const changes = current(history, id)
   const rules = details.rules.filter((r) => r.sheet && !r.inherited)
@@ -190,6 +194,17 @@ export function StyleEditor({ id, details, history, onHistory, reload }: Props) 
   return (
     <div className="grid gap-3 px-3 pb-4 text-xs">
       <p className="text-muted">Los cambios son temporales (se pierden al recargar) hasta guardarlos en el código.</p>
+      <label className="grid gap-1">
+        Clases (p. ej. de Tailwind; solo en vivo, no se guardan)
+        <input
+          value={classes}
+          spellCheck={false}
+          onChange={(e) => setClasses(e.target.value)}
+          onBlur={() => run(async () => void (await inspect<string>({ type: 'classes', id, value: classes })))}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          className={`${field} font-mono`}
+        />
+      </label>
       <div className="flex flex-wrap gap-1">
         {button('Deshacer', () => step(undo), !history.done.length)}
         {button('Rehacer', () => step(redo), !history.undone.length)}

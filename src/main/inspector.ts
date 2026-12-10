@@ -1,5 +1,6 @@
 import type { WebContents } from 'electron'
 import type { SheetSource } from '../shared/services'
+import { loadCssMap, type CssMap } from './sourcemap'
 import { cascade, toTree, type CdpMatched, type Details, type InspectEvent, type InspectRequest, type TreeNode } from '../shared/inspect'
 
 const HIGHLIGHT = {
@@ -15,6 +16,11 @@ const SET_STYLE = `function (property, value) {
   const before = this.style.getPropertyValue(property) + (priority ? ' !important' : '')
   if (!value) this.style.removeProperty(property)
   else this.style.setProperty(property, value.replace(/\\s*!important$/, ''), /!important$/.test(value) ? 'important' : '')
+  return before
+}`
+const SET_CLASSES = `function (value) {
+  const before = this.getAttribute('class') || ''
+  if (value !== undefined) { if (value.trim()) this.setAttribute('class', value); else this.removeAttribute('class') }
   return before
 }`
 const SELECTOR = `function () {
@@ -36,7 +42,7 @@ const GRID = { gridBorderColor: LINE, rowLineColor: LINE, columnLineColor: LINE,
 /** DOM and CSS inspection of one page at a time, over the DevTools protocol. */
 export class Inspector {
   private target: WebContents | null = null
-  private sheets = new Map<string, { name: string; url: string; owner?: number }>()
+  private sheets = new Map<string, { name: string; url: string; owner?: number; map?: CssMap | null }>()
   private overlays = { flex: new Set<number>(), grid: new Set<number>() }
   private dispose = (): void => {}
 
@@ -52,6 +58,7 @@ export class Inspector {
       case 'pick': return this.send('Overlay.setInspectMode', { mode: request.on ? 'searchForNode' : 'none', highlightConfig: HIGHLIGHT })
       case 'style': return this.call(request.id, SET_STYLE, request.property, request.value)
       case 'selector': return this.call(request.id, SELECTOR)
+      case 'classes': return this.call(request.id, SET_CLASSES, ...(request.value === undefined ? [] : [request.value]))
       case 'html': return (await this.send('DOM.getOuterHTML', { backendNodeId: request.id })).outerHTML
       case 'source': return this.source(request.sheet)
       case 'overlay': {
@@ -72,9 +79,12 @@ export class Inspector {
 
     const onMessage = (_e: unknown, method: string, params: any): void => {
       if (method === 'CSS.styleSheetAdded') {
-        const { styleSheetId, sourceURL, isInline, ownerNode } = params.header
+        const { styleSheetId, sourceURL, isInline, ownerNode, sourceMapURL } = params.header
         const name = sourceURL.split(/[?#]/)[0].split('/').pop() || 'document'
-        this.sheets.set(styleSheetId, { name: isInline ? `<style> in ${name}` : name, url: sourceURL, owner: ownerNode })
+        const sheet = { name: isInline ? `<style> in ${name}` : name, url: sourceURL, owner: ownerNode } as { name: string; url: string; owner?: number; map?: CssMap | null }
+        this.sheets.set(styleSheetId, sheet)
+        // Compiled CSS (Sass, PostCSS…) names its original files in a source map; read it so rules point at them.
+        if (sourceMapURL) void loadCssMap(sourceURL || target.getURL(), sourceMapURL, async (url) => (await target.session.fetch(url)).text()).then((map) => (sheet.map = map))
       }
       if (method === 'Overlay.inspectNodeRequested') this.emit({ type: 'picked', id: params.backendNodeId })
       if (method === 'DOM.documentUpdated') {
@@ -137,7 +147,7 @@ export class Inspector {
       () => null
     )
     return {
-      rules: cascade(matched, (sheet) => this.sheets.get(sheet)?.name ?? ''),
+      rules: cascade(matched, (sheet) => this.sheets.get(sheet)?.name ?? '', (sheet, line, column) => this.sheets.get(sheet)?.map?.find(line, column)),
       computed: computedStyle.map((p: { name: string; value: string }) => [p.name, p.value]),
       box
     }
