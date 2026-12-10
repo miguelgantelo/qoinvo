@@ -1,0 +1,138 @@
+import { useCallback, useEffect, useState } from 'react'
+import { errorText, services, type GitStatus, type Project } from '../shared/services'
+
+const field = 'h-7 min-w-0 rounded border border-line bg-chrome px-2 select-text'
+const action = 'rounded-md border border-line px-2 py-0.5 hover:bg-line disabled:opacity-40'
+
+export function ProjectPanel({ project, onProject }: { project: Project | null; onProject: (project: Project | null) => void }) {
+  const [recent, setRecent] = useState<Project[]>([])
+  const [error, setError] = useState('')
+
+  const run = (work: () => Promise<unknown>) => {
+    setError('')
+    void work().catch((reason) => setError(errorText(reason)))
+  }
+
+  useEffect(() => {
+    if (!project) void services.projects().then(setRecent)
+  }, [project])
+
+  return (
+    <aside aria-label="Proyecto" className="flex w-96 shrink-0 flex-col gap-3 overflow-auto border-l border-line bg-surface p-3 text-xs">
+      {error && <p role="alert">{error}</p>}
+      {project ? (
+        <>
+          <div className="flex items-center gap-2">
+            <strong className="min-w-0 flex-1 truncate" title={project.path}>{project.path.split('/').pop()}</strong>
+            <button type="button" className={action} onClick={() => run(async () => { await services.closeProject(); onProject(null) })}>Cerrar proyecto</button>
+          </div>
+          <Runner project={project} onProject={onProject} run={run} />
+          <Git run={run} />
+        </>
+      ) : (
+        <>
+          <button type="button" className={action} onClick={() => run(async () => onProject(await services.pickProject()))}>Abrir carpeta…</button>
+          {recent.length > 0 && <strong>Recientes</strong>}
+          {recent.map((p) => (
+            <button key={p.path} type="button" className="truncate text-left hover:text-accent" onClick={() => run(async () => onProject(await services.openProject(p.path)))}>
+              {p.path}
+            </button>
+          ))}
+        </>
+      )}
+    </aside>
+  )
+}
+
+type Run = (work: () => Promise<unknown>) => void
+
+function Runner({ project, onProject, run }: { project: Project; onProject: (p: Project) => void; run: Run }) {
+  const [terminal, setTerminal] = useState({ running: false, output: '' })
+  const [input, setInput] = useState('')
+
+  useEffect(() => {
+    const poll = () => void services.commandOutput().then(setTerminal)
+    poll()
+    const timer = setInterval(poll, 700)
+    return () => clearInterval(timer)
+  }, [])
+
+  const update = (patch: Partial<Project>) => onProject({ ...project, ...patch })
+  const save = () => run(() => services.saveProject(project))
+
+  return (
+    <section className="grid gap-2">
+      <label className="grid gap-1">
+        URL del servidor de desarrollo
+        <div className="flex gap-1">
+          <input value={project.url} placeholder="localhost:5173" onChange={(e) => update({ url: e.target.value })} onBlur={save} className={`${field} flex-1`} />
+          <button type="button" className={action} disabled={!project.url} onClick={() => window.browser.run({ type: 'navigate', input: project.url })}>Abrir</button>
+        </div>
+      </label>
+      <label className="grid gap-1">
+        Comando
+        <input value={project.command} placeholder="npm run dev" onChange={(e) => update({ command: e.target.value })} onBlur={save} className={`${field} font-mono`} />
+      </label>
+      <div className="flex gap-1">
+        <button type="button" className={action} disabled={!project.command.trim()} onClick={() => run(() => services.startCommand(project.command))}>Ejecutar</button>
+        <button type="button" className={action} disabled={!terminal.running} onClick={() => run(() => services.stopCommand())}>Detener</button>
+        <span className="text-muted">{terminal.running ? 'en marcha' : 'parado'}</span>
+      </div>
+      <pre aria-label="Salida del comando" className="h-40 overflow-auto rounded border border-line bg-chrome p-2 font-mono whitespace-pre-wrap select-text">
+        {terminal.output}
+      </pre>
+      {terminal.running && (
+        <form onSubmit={(e) => { e.preventDefault(); run(() => services.sendInput(input)); setInput('') }}>
+          <input aria-label="Entrada del comando" placeholder="Escribe y pulsa Intro" value={input} onChange={(e) => setInput(e.target.value)} className={`${field} w-full font-mono`} />
+        </form>
+      )}
+    </section>
+  )
+}
+
+function Git({ run }: { run: Run }) {
+  const [git, setGit] = useState<GitStatus | null>(null)
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
+  const [diff, setDiff] = useState('')
+  const [message, setMessage] = useState('')
+
+  const refresh = useCallback(() => void services.gitStatus().then(setGit), [])
+  useEffect(refresh, [refresh])
+
+  const toggle = (path: string) => setPicked((old) => new Set(old.has(path) ? [...old].filter((p) => p !== path) : [...old, path]))
+  const commit = () =>
+    run(async () => {
+      await services.gitCommit([...picked], message)
+      setPicked(new Set())
+      setMessage('')
+      setDiff('')
+      refresh()
+    })
+
+  if (!git) return <p className="text-muted">No es un repositorio git.</p>
+  return (
+    <section aria-label="Git" className="grid gap-2">
+      <div className="flex items-center gap-2">
+        <strong className="flex-1">Git: {git.branch}</strong>
+        <button type="button" className={action} onClick={refresh}>Actualizar</button>
+      </div>
+      {git.files.length === 0 && <p className="text-muted">Sin cambios.</p>}
+      {git.files.map((file) => (
+        <div key={file.path} className="flex items-center gap-2">
+          <input type="checkbox" aria-label={`Incluir ${file.path}`} checked={picked.has(file.path)} onChange={() => toggle(file.path)} />
+          <span className="w-5 text-accent">{file.status}</span>
+          <button type="button" className="min-w-0 flex-1 truncate text-left" onClick={() => run(async () => setDiff(await services.gitDiff(file.path)))}>{file.path}</button>
+        </div>
+      ))}
+      {diff && <pre className="max-h-48 overflow-auto rounded border border-line bg-chrome p-2 font-mono select-text">{diff}</pre>}
+      <div className="flex gap-1">
+        <input aria-label="Mensaje del commit" placeholder="Mensaje del commit" value={message} onChange={(e) => setMessage(e.target.value)} className={`${field} flex-1`} />
+        <button type="button" className={action} disabled={!picked.size || !message.trim()} onClick={commit}>Confirmar seleccionados</button>
+      </div>
+      <details>
+        <summary>Historial</summary>
+        <pre className="overflow-auto font-mono select-text">{git.log.join('\n') || 'Sin commits'}</pre>
+      </details>
+    </section>
+  )
+}

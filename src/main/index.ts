@@ -1,0 +1,334 @@
+/// <reference types="electron-vite/node" />
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, session, type MenuItemConstructorOptions } from 'electron'
+import { existsSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type { MenuAction } from '../shared/ipc'
+import type { Handlers } from '../shared/services'
+import { Ai } from './ai'
+import * as diagnostics from './diagnostics'
+import * as logs from './monitor'
+import { Projects } from './projects'
+import type { Bookmark, Bounds, Command, State, Theme } from '../shared/ipc'
+import { Extensions } from './extensions'
+import { Downloads, History } from './browsing'
+import icon from '../../build/icon.png?asset'
+import { capture } from './capture'
+import { ENGINES, externalUrl, searchTemplate, toURL, validTemplate } from '../shared/url'
+import { parseWorkspace } from '../shared/workspace'
+import { Devices } from './devices'
+import { Inspector } from './inspector'
+import type { InspectRequest } from '../shared/inspect'
+import { openStore } from './store'
+import { Tabs } from './tabs'
+
+interface Session {
+  urls: string[]
+  active: number
+}
+
+// Tests point this at a temp dir so they never touch the real profile.
+if (process.env['DEVBROWSER_USER_DATA']) app.setPath('userData', process.env['DEVBROWSER_USER_DATA'])
+else {
+  // The app used to be called devbrowser: keep using that profile until it is migrated.
+  const legacy = join(app.getPath('appData'), 'devbrowser')
+  if (!existsSync(app.getPath('userData')) && existsSync(legacy)) app.setPath('userData', legacy)
+}
+
+// One window: a second launch (VS Code, a shortcut) hands its URL to the running one.
+const primary = app.requestSingleInstanceLock()
+if (!primary) app.quit()
+
+app.whenReady().then(async () => {
+  if (!primary) return
+  const store = openStore(join(app.getPath('userData'), 'devbrowser.db'))
+  let home = store.get('home', 'about:blank')
+  nativeTheme.themeSource = store.get<Theme>('theme', 'system')
+  // Pages get no camera, location, notifications... until there is a prompt UI.
+  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
+
+  const window = new BrowserWindow({
+    width: 1360,
+    height: 860,
+    minWidth: 720,
+    minHeight: 480,
+    autoHideMenuBar: true,
+    icon,
+    webPreferences: { preload: join(import.meta.dirname, '../preload/index.cjs'), sandbox: true, webviewTag: true }
+  })
+  // Device viewports are webviews: force them to be as locked down as tabs.
+  window.webContents.on('will-attach-webview', (event, preferences, params) => {
+    delete preferences.preload
+    Object.assign(preferences, { sandbox: true, contextIsolation: true, nodeIntegration: false })
+    if (!/^(https?:|file:|about:blank$)/.test(params['src'] ?? '')) event.preventDefault()
+  })
+  let workspace = parseWorkspace(store.get<unknown>('workspace', null))
+  const devices = new Devices(workspace, (url) => tabs.navigate(url))
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  window.webContents.on('will-navigate', (event) => event.preventDefault())
+
+  let restoring = true
+  const history = new History(store)
+  const downloads = new Downloads(session.defaultSession, () => publish())
+  let found = ''
+  const tabs = new Tabs(window, () => publish(), (contents) => {
+    logs.monitor(contents)
+    const visit = () => history.add(contents.getURL(), contents.getTitle())
+    contents.on('did-finish-load', visit)
+    contents.on('did-navigate-in-page', visit)
+    contents.on('page-title-updated', visit)
+    contents.on('found-in-page', (_e, result) => {
+      found = `${result.activeMatchOrdinal}/${result.matches}`
+      publish()
+    })
+  })
+  let bookmarks = store.get<Bookmark[]>('bookmarks', [])
+  let engine = store.get('engine', 'duckduckgo')
+  let customEngine = store.get('customEngine', '')
+  tabs.searchTemplate = searchTemplate(engine, customEngine)
+  const state = (): State => ({
+    tabs: tabs.snapshot(),
+    activeId: tabs.activeId,
+    theme: nativeTheme.themeSource,
+    home,
+    engine,
+    customEngine,
+    bookmarks,
+    downloads: downloads.list(),
+    found
+  })
+  const extensions = new Extensions(session.defaultSession, store, join(app.getPath('userData'), 'extensions'))
+
+  function publish(): void {
+    if (restoring || window.isDestroyed()) return
+    const next = state()
+    store.set('session', {
+      urls: next.tabs.map((t) => t.url),
+      active: next.tabs.findIndex((t) => t.id === next.activeId)
+    } satisfies Session)
+    window.webContents.send('state', next)
+    devices.follow(next.tabs.find((t) => t.id === next.activeId)?.url ?? 'about:blank')
+  }
+
+  const focusAddress = (): void => {
+    window.webContents.focus()
+    window.webContents.send('focus-address')
+  }
+
+  const newTab = (): void => {
+    tabs.open()
+    focusAddress()
+  }
+
+  function run(command: Command): void {
+    const contents = tabs.contents
+    switch (command.type) {
+      case 'new': return newTab()
+      case 'close': return tabs.close(command.id)
+      case 'activate': return tabs.activate(command.id)
+      case 'navigate': return tabs.navigate(command.input)
+      case 'home': return tabs.navigate(home)
+      case 'back': return contents?.navigationHistory.goBack()
+      case 'forward': return contents?.navigationHistory.goForward()
+      case 'reload':
+        devices.reload()
+        return contents?.reload()
+      case 'stop': return contents?.stop()
+      case 'devtools': return contents?.toggleDevTools()
+      case 'bookmark': {
+        const tab = tabs.snapshot().find((t) => t.id === tabs.activeId)
+        if (!tab || tab.url === 'about:blank') return
+        const rest = bookmarks.filter((b) => b.url !== tab.url)
+        bookmarks = rest.length < bookmarks.length ? rest : [...bookmarks, { url: tab.url, title: tab.title }]
+        store.set('bookmarks', bookmarks)
+        return publish()
+      }
+      case 'theme':
+        if (!['system', 'light', 'dark'].includes(command.theme)) return
+        nativeTheme.themeSource = command.theme
+        store.set('theme', command.theme)
+        return publish()
+      case 'setEngine': {
+        const id = String(command.id)
+        const custom = String(command.custom).trim()
+        if (id === 'custom' ? !validTemplate(custom) : !ENGINES.some((e) => e.id === id)) return
+        engine = id
+        customEngine = custom
+        tabs.searchTemplate = searchTemplate(engine, customEngine)
+        store.set('engine', engine)
+        store.set('customEngine', customEngine)
+        return publish()
+      }
+      case 'setHome':
+        home = toURL(String(command.input), tabs.searchTemplate)
+        store.set('home', home)
+        return publish()
+      case 'find':
+        if (command.text) contents?.findInPage(String(command.text), { forward: !!command.forward, findNext: !!command.first })
+        else run({ type: 'findStop' })
+        return
+      case 'findStop':
+        contents?.stopFindInPage('clearSelection')
+        found = ''
+        return publish()
+      case 'showDownload': return downloads.show(command.id)
+      case 'clearDownloads':
+        downloads.clear()
+        return publish()
+      case 'clearHistory': return history.clear()
+    }
+  }
+
+  // Only the app UI may drive the browser.
+  const fromUI = (sender: Electron.WebContents): boolean => sender === window.webContents
+  ipcMain.handle('get-state', (e) => (fromUI(e.sender) ? state() : null))
+  ipcMain.on('command', (e, command: Command) => fromUI(e.sender) && run(command))
+  ipcMain.on('bounds', (e, bounds: Bounds | null) => fromUI(e.sender) && tabs.setBounds(bounds))
+
+  ipcMain.handle('get-workspace', (e) => (fromUI(e.sender) ? workspace : null))
+  ipcMain.on('workspace', (e, value: unknown) => {
+    if (!fromUI(e.sender)) return
+    workspace = parseWorkspace(value)
+    store.set('workspace', workspace)
+    devices.update(workspace)
+  })
+  ipcMain.on('attach-device', (e, deviceId: unknown, contentsId: unknown) => {
+    if (fromUI(e.sender)) devices.attach(window.webContents, String(deviceId), Number(contentsId))
+  })
+
+  const inspector = new Inspector((event) => window.isDestroyed() || window.webContents.send('inspect-event', event))
+  ipcMain.handle('inspect', (e, request: InspectRequest) => {
+    if (!fromUI(e.sender)) return null
+    return inspector.handle(request, (deviceId) => (deviceId === null ? tabs.contents : devices.contentsFor(deviceId)))
+  })
+
+  const projects = new Projects(store)
+  const ai = new Ai(store)
+  app.on('will-quit', () => projects.stop())
+  const page = () => {
+    if (!tabs.contents || tabs.contents.getURL() === 'about:blank') throw new Error('Abre una página primero')
+    return tabs.contents
+  }
+  const handlers: Handlers = {
+    extensions: () => extensions.list(),
+    chromeExtensions: () => extensions.installed(),
+    importExtension: (key) => extensions.import(key),
+    addExtensionFolder: async () => {
+      const { filePaths } = await dialog.showOpenDialog(window, { properties: ['openDirectory'] })
+      if (filePaths[0]) await extensions.addFolder(filePaths[0])
+    },
+    removeExtension: (key) => extensions.remove(key),
+    openExtension: (key) => tabs.open(extensions.pageUrl(key)),
+    projects: projects.list,
+    pickProject: async () => {
+      const { filePaths } = await dialog.showOpenDialog(window, { properties: ['openDirectory'] })
+      return filePaths[0] ? projects.open(filePaths[0]) : null
+    },
+    openProject: (path) => projects.open(path),
+    saveProject: (project) => projects.save(project),
+    closeProject: () => projects.close(),
+    listFiles: () => projects.listFiles(),
+    readFile: (file) => projects.read(file),
+    startCommand: (command) => projects.start(command),
+    stopCommand: () => projects.stop(),
+    sendInput: (line) => projects.input(line),
+    commandOutput: projects.commandOutput,
+    gitStatus: () => projects.gitStatus(),
+    gitDiff: (file) => projects.gitDiff(file),
+    gitCommit: (files, message) => projects.gitCommit(files, message),
+    previewCssEdit: (source, edit) => projects.previewCssEdit(source, edit),
+    previewReplace: (file, search, replace) => projects.previewReplace(file, search, replace),
+    applyEdit: (preview) => projects.apply(preview),
+    consoleEntries: () => logs.consoleEntries(tabs.contents),
+    clearConsole: () => logs.clear(tabs.contents, 'console'),
+    networkEntries: () => logs.networkEntries(tabs.contents),
+    clearNetwork: () => logs.clear(tabs.contents, 'network'),
+    responseBody: (id) => logs.responseBody(tabs.contents, id),
+    responsiveCheck: () => diagnostics.responsiveCheck(page()),
+    widthSweep: (widths) => diagnostics.widthSweep(page(), widths),
+    accessibilityCheck: () => diagnostics.accessibilityCheck(page()),
+    unusedCss: () => diagnostics.unusedCss(page()),
+    performanceReport: () => diagnostics.performanceReport(page()),
+    aiSettings: () => ai.settings(),
+    saveAiSettings: (settings, key) => ai.save(settings, key),
+    askAi: (prompt) => ai.ask(prompt),
+    history: () => history.list(),
+    capture: (deviceId, fullPage) => capture(deviceId === null ? page() : devices.contentsFor(String(deviceId)), !!fullPage),
+    saveFile: async (name, content, base64) => {
+      const { filePath } = await dialog.showSaveDialog(window, { defaultPath: name })
+      if (!filePath) return false
+      writeFileSync(filePath, content, base64 ? 'base64' : 'utf8')
+      return true
+    },
+    copyText: (text) => clipboard.writeText(text)
+  }
+  ipcMain.handle('call', (e, method: string, args: unknown[]) => {
+    if (!fromUI(e.sender) || !Object.hasOwn(handlers, method)) throw new Error('Not allowed')
+    return (handlers[method as keyof Handlers] as (...a: unknown[]) => unknown)(...args)
+  })
+  const menu = (action: MenuAction) => () => {
+    window.webContents.focus()
+    window.webContents.send('menu', action)
+  }
+  /** Zooms the simulator when it is showing, the page otherwise. */
+  const zoom = (action: MenuAction, step: number): void => {
+    if (workspace.mode === 'devices') return menu(action)()
+    tabs.contents?.setZoomLevel(step ? tabs.contents.getZoomLevel() + step : 0)
+  }
+
+  const item = (label: string, accelerator: string, click: () => void): MenuItemConstructorOptions => ({
+    label,
+    accelerator,
+    click
+  })
+  // Menu accelerators work even while a web page has keyboard focus.
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      {
+        label: 'Navegador',
+        submenu: [
+          item('Nueva pestaña', 'CmdOrCtrl+T', newTab),
+          item('Cerrar pestaña', 'CmdOrCtrl+W', () => tabs.close(tabs.activeId)),
+          item('Pestaña siguiente', 'Ctrl+Tab', () => tabs.cycle(1)),
+          item('Pestaña anterior', 'Ctrl+Shift+Tab', () => tabs.cycle(-1)),
+          item('Ir a la barra de direcciones', 'CmdOrCtrl+L', focusAddress),
+          item('Recargar', 'CmdOrCtrl+R', () => run({ type: 'reload' })),
+          item('Atrás', 'Alt+Left', () => run({ type: 'back' })),
+          item('Adelante', 'Alt+Right', () => run({ type: 'forward' })),
+          item('DevTools de la página', 'F12', () => run({ type: 'devtools' })),
+          item('Buscar en la página', 'CmdOrCtrl+F', menu('find')),
+          item('Paleta de órdenes', 'CmdOrCtrl+K', menu('palette')),
+          item('Inspeccionar elementos', 'CmdOrCtrl+Shift+C', menu('inspect')),
+          item('Panel de depuración', 'CmdOrCtrl+Shift+J', menu('debug')),
+          item('Acercar', 'CmdOrCtrl+Plus', () => zoom('zoom-in', 0.5)),
+          item('Alejar', 'CmdOrCtrl+-', () => zoom('zoom-out', -0.5)),
+          item('Tamaño real', 'CmdOrCtrl+0', () => zoom('zoom-reset', 0)),
+          { role: 'quit', label: 'Salir' }
+        ]
+      },
+      { role: 'editMenu', label: 'Editar' }
+    ])
+  )
+
+  // Before any page loads, so content scripts apply to restored tabs.
+  await extensions.loadAll()
+  const saved = store.get<Session>('session', { urls: [], active: 0 })
+  for (const url of saved.urls.length ? saved.urls : [home]) tabs.open(url)
+  const restored = tabs.snapshot()[saved.active]
+  if (restored) tabs.activate(restored.id)
+  const launchUrl = externalUrl(process.argv)
+  if (launchUrl) tabs.open(launchUrl)
+  restoring = false
+  publish()
+  app.on('second-instance', (_event, argv) => {
+    const url = externalUrl(argv)
+    if (url) tabs.open(url)
+    if (window.isMinimized()) window.restore()
+    window.focus()
+  })
+
+  const devServer = process.env['ELECTRON_RENDERER_URL']
+  if (devServer) void window.loadURL(devServer)
+  else void window.loadFile(join(import.meta.dirname, '../renderer/index.html'))
+})
+
+app.on('window-all-closed', () => app.quit())

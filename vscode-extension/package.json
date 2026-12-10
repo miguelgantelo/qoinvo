@@ -1,0 +1,27 @@
+{
+  "name": "qoinvo-vscode",
+  "displayName": "Qoinvo",
+  "description": "Open your dev server in Qoinvo straight from VS Code.",
+  "version": "0.1.0",
+  "publisher": "qoinvo",
+  "license": "MIT",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Other"],
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      { "command": "qoinvo.open", "title": "Qoinvo: Open URL" },
+      { "command": "qoinvo.openDefault", "title": "Qoinvo: Open dev server" }
+    ],
+    "keybindings": [{ "command": "qoinvo.openDefault", "key": "ctrl+alt+q" }],
+    "configuration": {
+      "title": "Qoinvo",
+      "properties": {
+        "qoinvo.path": { "type": "string", "default": "qoinvo", "description": "Qoinvo executable (name on PATH or absolute path)." },
+        "qoinvo.url": { "type": "string", "default": "http://localhost:3000", "description": "URL opened by “Open dev server”." },
+        "qoinvo.openOnDebug": { "type": "boolean", "default": false, "description": "Open the URL when a debug session starts." }
+      }
+    }
+  }
+}

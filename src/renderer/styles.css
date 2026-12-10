@@ -1,0 +1,59 @@
+@import 'tailwindcss';
+
+/* Design tokens. Theme follows nativeTheme.themeSource through prefers-color-scheme. */
+@theme inline {
+  --color-chrome: var(--chrome);
+  --color-surface: var(--surface);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent2: var(--accent2);
+}
+
+/* Qoinvo: ink-blue surfaces with the violet-to-cyan of the logo as the only loud colour. */
+:root {
+  color-scheme: light dark;
+  --chrome: light-dark(#e8ebf7, #0d0f1f);
+  --surface: light-dark(#ffffff, #171a2e);
+  --text: light-dark(#12142a, #eceeff);
+  --muted: light-dark(#585e7c, #9aa0c3);
+  --line: light-dark(#d3d8ee, #2a2e4a);
+  --accent: light-dark(#5340ee, #9b92ff);
+  --accent2: light-dark(#0aa6c9, #3fd0ee);
+}
+
+@utility bg-brand {
+  background-image: linear-gradient(135deg, var(--accent), var(--accent2));
+}
+
+@utility text-brand {
+  background-image: linear-gradient(135deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background: var(--chrome);
+  color: var(--text);
+  font: 13px/1.4 system-ui, sans-serif;
+  user-select: none;
+}
+
+/* Webviews swallow pointer events, which would break dragging across them. */
+body.dragging webview {
+  pointer-events: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}

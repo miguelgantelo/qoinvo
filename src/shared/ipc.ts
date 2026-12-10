@@ -1,0 +1,81 @@
+import type { InspectEvent, InspectRequest } from './inspect'
+import type { Workspace } from './workspace'
+
+export type Theme ='system' | 'light' | 'dark'
+
+export interface Tab {
+  id: number
+  url: string
+  title: string
+  loading: boolean
+  canGoBack: boolean
+  canGoForward: boolean
+  error?: string
+}
+
+export interface State {
+  tabs: Tab[]
+  activeId: number
+  theme: Theme
+  home: string
+  /** Id from ENGINES, or 'custom'. */
+  engine: string
+  /** URL template (with %s) used when engine is 'custom'. */
+  customEngine: string
+  bookmarks: Bookmark[]
+  downloads: Download[]
+  /** Result of the last find in page, e.g. "2/7". */
+  found: string
+}
+
+export interface Download {
+  id: number
+  name: string
+  percent: number
+  state: 'progressing' | 'completed' | 'cancelled' | 'interrupted'
+}
+
+export interface Bookmark {
+  url: string
+  title: string
+}
+
+export type Command =
+  | { type: 'new' }
+  | { type: 'close' | 'activate'; id: number }
+  | { type: 'navigate'; input: string }
+  | { type: 'back' | 'forward' | 'reload' | 'stop' | 'home' | 'devtools' | 'bookmark' }
+  | { type: 'theme'; theme: Theme }
+  | { type: 'setHome'; input: string }
+  | { type: 'setEngine'; id: string; custom: string }
+  | { type: 'find'; text: string; forward: boolean; first: boolean }
+  | { type: 'findStop' | 'clearDownloads' | 'clearHistory' }
+  | { type: 'showDownload'; id: number }
+
+export interface Bounds {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export type MenuAction = 'palette' | 'inspect' | 'debug' | 'find' | 'zoom-in' | 'zoom-out' | 'zoom-reset'
+
+export interface Api {
+  getState(): Promise<State>
+  run(command: Command): void
+  /** Where the page view goes; null hides it so HTML can be drawn there. */
+  setBounds(bounds: Bounds | null): void
+  onState(listener: (state: State) => void): () => void
+  onFocusAddress(listener: () => void): () => void
+  getWorkspace(): Promise<Workspace>
+  saveWorkspace(workspace: Workspace): void
+  /** Hands a mounted device viewport to the main process for emulation. */
+  attachDevice(deviceId: string, webContentsId: number): void
+  /** Result type depends on the request: see InspectRequest. */
+  inspect<T = void>(request: InspectRequest): Promise<T>
+  onInspect(listener: (event: InspectEvent) => void): () => void
+  /** See Services in services.ts. */
+  call(method: string, ...args: unknown[]): Promise<unknown>
+  onMenu(listener: (action: MenuAction) => void): () => void
+}

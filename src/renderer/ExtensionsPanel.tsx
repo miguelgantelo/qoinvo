@@ -1,0 +1,78 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { errorText, services, type ExtensionInfo } from '../shared/services'
+
+const BUTTON = 'rounded-md border border-line px-2.5 py-1 hover:bg-line'
+
+export function ExtensionsPanel() {
+  const [mine, setMine] = useState<ExtensionInfo[]>([])
+  const [available, setAvailable] = useState<ExtensionInfo[]>([])
+  const [error, setError] = useState('')
+
+  const refresh = async () => {
+    setMine(await services.extensions())
+    setAvailable(await services.chromeExtensions())
+  }
+  const act = (action: () => Promise<unknown>) => {
+    setError('')
+    action()
+      .then(refresh)
+      .catch((reason) => setError(errorText(reason)))
+  }
+  useEffect(() => act(async () => {}), [])
+
+  return (
+    <aside aria-label="Panel de extensiones" className="flex w-80 shrink-0 flex-col gap-3 overflow-auto border-l border-line p-3">
+      <h2 className="text-base font-semibold">Extensiones</h2>
+      <p className="text-muted">
+        Una extensión puede leer y cambiar las páginas que visitas: añade solo las de confianza. Aquí funciona solo parte de la API de
+        extensiones de Chrome, así que algunas no irán.
+      </p>
+      {error && <p role="alert" className="text-red-600 select-text">{error}</p>}
+
+      {mine.map((extension) => (
+        <Card key={extension.key} extension={extension}>
+          {extension.openable && (
+            <button type="button" className={BUTTON} onClick={() => act(() => services.openExtension(extension.key))}>
+              Abrir
+            </button>
+          )}
+          <button type="button" className={BUTTON} onClick={() => act(() => services.removeExtension(extension.key))}>
+            Quitar
+          </button>
+        </Card>
+      ))}
+      <button type="button" className={BUTTON} onClick={() => act(() => services.addExtensionFolder())}>
+        Añadir desde carpeta…
+      </button>
+
+      <h3 className="mt-2 font-semibold">Instaladas en tu Chrome</h3>
+      {available.length === 0 && <p className="text-muted">No hay más que importar.</p>}
+      {available.map((extension) => (
+        <Card key={extension.key} extension={extension}>
+          <button type="button" className={BUTTON} onClick={() => act(() => services.importExtension(extension.key))}>
+            Añadir
+          </button>
+        </Card>
+      ))}
+      <p className="text-muted">Recarga las páginas abiertas después de añadir o quitar. No se copian tus datos ni ajustes de Chrome.</p>
+    </aside>
+  )
+}
+
+function Card({ extension, children }: { extension: ExtensionInfo; children: ReactNode }) {
+  return (
+    <article aria-label={extension.name} className="grid gap-1.5 rounded-xl border border-line bg-chrome p-3">
+      <div className="font-medium">
+        {extension.name} <span className="text-muted">{extension.version}</span>
+      </div>
+      {extension.permissions.length > 0 && (
+        <details>
+          <summary className="text-muted">{extension.permissions.length} permisos</summary>
+          <p className="break-all select-text">{extension.permissions.join(', ')}</p>
+        </details>
+      )}
+      {extension.error && <p className="text-red-600 select-text">{extension.error}</p>}
+      <div className="flex gap-2">{children}</div>
+    </article>
+  )
+}
