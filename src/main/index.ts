@@ -103,10 +103,25 @@ app.whenReady().then(async () => {
   const history = new History(store)
   const downloads = new Downloads(session.defaultSession, () => publish())
   let found = ''
+  // Zoom level per site, kept between runs; sites without an entry use the default.
+  let zoomLevels = store.get<Record<string, number>>('zoom', {})
+  const siteOf = (url: string): string | null => (/^https?:/.test(url) && URL.canParse(url) ? new URL(url).origin : null)
+  const rememberZoom = (contents: Electron.WebContents | undefined): void => {
+    const site = contents && siteOf(contents.getURL())
+    if (!contents || !site) return
+    const { [site]: _old, ...rest } = zoomLevels
+    zoomLevels = contents.getZoomLevel() ? { ...rest, [site]: contents.getZoomLevel() } : rest
+    store.set('zoom', zoomLevels)
+  }
   const tabs = new Tabs(window, () => publish(), (contents, isPrivate) => {
     logs.monitor(contents)
     contents.on('context-menu', (_event, params) => pageMenu(contents, params, (url) => tabs.open(url, isPrivate)))
     const visit = () => history.add(contents.getURL(), contents.getTitle())
+    contents.on('zoom-changed', () => rememberZoom(contents))
+    contents.on('dom-ready', () => {
+      const level = zoomLevels[siteOf(contents.getURL()) ?? '']
+      if (level !== undefined && contents.getZoomLevel() !== level) contents.setZoomLevel(level)
+    })
     if (!isPrivate) {
       contents.on('did-finish-load', visit)
       contents.on('did-navigate-in-page', visit)
@@ -251,6 +266,18 @@ app.whenReady().then(async () => {
         return void Promise.all([session.defaultSession.clearStorageData(), session.defaultSession.clearCache()])
       case 'reopen': return tabs.reopen()
       case 'print': return contents?.print()
+      case 'viewSource': {
+        const url = contents?.getURL() ?? ''
+        if (/^(https?|file):/.test(url)) tabs.open(`view-source:${url}`)
+        return
+      }
+      case 'savePage': {
+        if (!contents || !/^(https?|file):/.test(contents.getURL())) return
+        void dialog.showSaveDialog(window, { defaultPath: 'pagina.html' }).then(async ({ filePath }) => {
+          if (filePath) await contents.savePage(filePath, 'HTMLComplete')
+        })
+        return
+      }
     }
   }
 
@@ -368,6 +395,7 @@ app.whenReady().then(async () => {
   const zoom = (action: MenuAction, step: number): void => {
     if (workspace.mode === 'devices') return menu(action)()
     tabs.contents?.setZoomLevel(step ? tabs.contents.getZoomLevel() + step : 0)
+    rememberZoom(tabs.contents)
   }
 
   const item = (label: string, accelerator: string, click: () => void): MenuItemConstructorOptions => ({
@@ -391,6 +419,8 @@ app.whenReady().then(async () => {
           item('Añadir a marcadores', 'CmdOrCtrl+D', () => run({ type: 'bookmark' })),
           item('Borrar datos de navegación', 'CmdOrCtrl+Shift+Delete', () => run({ type: 'clearData' })),
           item('Imprimir', 'CmdOrCtrl+P', () => run({ type: 'print' })),
+          item('Guardar página como…', 'CmdOrCtrl+S', () => run({ type: 'savePage' })),
+          item('Ver código fuente', 'CmdOrCtrl+U', () => run({ type: 'viewSource' })),
           { role: 'togglefullscreen', label: 'Pantalla completa' },
           item('Pestaña siguiente', 'Ctrl+Tab', () => tabs.cycle(1)),
           item('Pestaña anterior', 'Ctrl+Shift+Tab', () => tabs.cycle(-1)),

@@ -1,6 +1,6 @@
 import { test, expect, _electron as electron } from '@playwright/test'
 import { createServer } from 'node:http'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
@@ -78,6 +78,48 @@ test('private tabs stay out of history and of the saved session', async () => {
     ui = app.windows().find(isUI)!
     const tabs = ((await ui.evaluate(() => window.browser.getState())) as State).tabs
     expect(tabs.some((t) => t.url.includes(site))).toBe(false)
+  } finally {
+    await app.close()
+    server.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('view source opens a tab, save page writes the file, zoom is remembered per site', async () => {
+  const server = createServer((_req, res) => {
+    res.setHeader('content-type', 'text/html')
+    res.end('<title>Fuente</title><p>marca-unica</p>')
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const site = `127.0.0.1:${(server.address() as AddressInfo).port}`
+  const dir = mkdtempSync(join(tmpdir(), 'devbrowser-'))
+  const file = join(dir, 'pagina.html')
+  const app = await electron.launch({ args: ['.'], env: { ...process.env, DEVBROWSER_USER_DATA: dir } })
+  try {
+    await expect.poll(() => app.windows().some(isUI)).toBe(true)
+    const ui = app.windows().find(isUI)!
+    const state = () => ui.evaluate(() => window.browser.getState()) as Promise<State>
+    await ui.getByLabel('Dirección').fill(site)
+    await ui.getByLabel('Dirección').press('Enter')
+    await expect(ui.getByRole('tab', { name: 'Fuente' })).toBeVisible()
+
+    await app.evaluate(({ dialog }, filePath) => {
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath })
+    }, file)
+    await ui.evaluate(() => window.browser.run({ type: 'savePage' }))
+    await expect.poll(() => existsSync(file)).toBe(true)
+    expect(readFileSync(file, 'utf8')).toContain('marca-unica')
+
+    await app.evaluate(({ Menu }) => {
+      for (const menu of Menu.getApplicationMenu()!.items) for (const item of menu.submenu?.items ?? []) if (item.label === 'Acercar') item.click()
+    })
+    const levels = () => app.evaluate(({ webContents }) => webContents.getAllWebContents().filter((c) => c.getType() === 'window' && c.getURL().startsWith('http://127.0.0.1')).map((c) => c.getZoomLevel()))
+    await expect.poll(levels).toContain(0.5)
+    await ui.evaluate(() => window.browser.run({ type: 'duplicate', id: 1 }))
+    await expect.poll(async () => (await levels()).filter((l) => l === 0.5).length).toBe(2)
+
+    await ui.evaluate(() => window.browser.run({ type: 'viewSource' }))
+    await expect.poll(async () => (await state()).tabs.some((t) => t.url.startsWith('view-source:'))).toBe(true)
   } finally {
     await app.close()
     server.close()
