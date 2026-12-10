@@ -72,3 +72,10 @@ also works from any terminal: a running Qoinvo opens a new tab instead of a seco
 ## License
 
 MIT. Free to use, also commercially.
+
+## Installers and website
+
+- `npm run package` builds for the OS it runs on. Linux, Windows and macOS installers are built by CI:
+  push a tag such as `v0.1.0` and `.github/workflows/release.yml` attaches them to a **draft** GitHub release.
+  Installers are not code-signed yet.
+- `site/` is the static website for qoinvo.com (plain HTML, no build step).

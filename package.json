@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --exclude 'tests/e2e/**'",
     "test:e2e": "npm run build && playwright test",
-    "package": "npm run build && electron-builder --linux"
+    "package": "npm run build && electron-builder"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
@@ -42,7 +42,6 @@
     "appId": "com.qoinvo.browser",
     "productName": "Qoinvo",
     "executableName": "qoinvo",
-    "electronDist": "node_modules/electron/dist",
     "files": [
       "out/**"
     ],
@@ -50,9 +49,52 @@
       "output": "release"
     },
     "linux": {
-      "target": "AppImage",
+      "target": [
+        "AppImage",
+        "tar.gz"
+      ],
       "icon": "build/icon.png",
       "category": "Development"
+    },
+    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.developer-tools"
     }
-  }
+  },
+  "description": "Navegador para desarrolladores web: dispositivos, inspector, depuración y VS Code",
+  "author": "Qoinvo",
+  "homepage": "https://qoinvo.com",
+  "repository": "github:miguelgantelo/qoinvo"
 }
