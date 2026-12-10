@@ -167,7 +167,9 @@ export class Tabs {
 
   /** Pages may not set up permissions in the private profile, so it denies all of them. */
   private lockPrivateSession(): void {
-    session.fromPartition(PRIVATE_PARTITION).setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
+    const privateSession = session.fromPartition(PRIVATE_PARTITION)
+    privateSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
+    privateSession.setPermissionCheckHandler(() => false)
   }
 
   /** The icon comes from the site itself; it is kept as a small data URL so the UI never loads remote images. */
@@ -213,7 +215,8 @@ export class Tabs {
     })
     contents.on('zoom-changed', (_e, direction) => contents.setZoomLevel(contents.getZoomLevel() + (direction === 'in' ? 0.5 : -0.5)))
     contents.setWindowOpenHandler(({ url }) => {
-      if (/^https?:/.test(url)) this.open(url)
+      // A popup from a private tab stays private; otherwise it would land in the normal profile.
+      if (/^https?:/.test(url)) this.open(url, entry.private)
       return { action: 'deny' }
     })
   }

@@ -80,6 +80,12 @@ app.whenReady().then(async () => {
       })
   })
 
+  // Permission checks (no prompt) only pass for what the user already allowed, plus copying text from a page.
+  session.defaultSession.setPermissionCheckHandler((_wc, permission, origin) => {
+    if (permission === 'clipboard-sanitized-write') return true
+    return ASKABLE[permission] !== undefined && decisions[`${origin.replace(/\/$/, '')} ${permission}`] === true
+  })
+
   const window = new BrowserWindow({
     width: 1360,
     height: 860,

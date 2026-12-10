@@ -153,3 +153,41 @@ test('chosen colours restyle the interface and survive a restart', async () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('a popup opened from a private tab is private too, and permission checks are denied by default', async () => {
+  const server = createServer((_req, res) => {
+    res.setHeader('content-type', 'text/html')
+    res.end('<title>Origen</title><p>hola</p>')
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const site = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`
+  const dir = mkdtempSync(join(tmpdir(), 'devbrowser-'))
+  const app = await electron.launch({ args: ['.'], env: { ...process.env, DEVBROWSER_USER_DATA: dir } })
+  try {
+    await expect.poll(() => app.windows().some(isUI)).toBe(true)
+    const ui = app.windows().find(isUI)!
+    const state = () => ui.evaluate(() => window.browser.getState()) as Promise<State>
+    await ui.evaluate(() => window.browser.run({ type: 'newPrivate' }))
+    await ui.getByLabel('Dirección').fill(site)
+    await ui.getByLabel('Dirección').press('Enter')
+    await expect(ui.getByRole('tab', { name: 'Origen' })).toBeVisible()
+
+    await app.evaluate(async ({ webContents }, url) => {
+      const page = webContents.getAllWebContents().find((w) => w.getType() === 'window' && w.getURL() === url)
+      await page!.executeJavaScript(`window.open(${JSON.stringify(url + 'popup')})`, true)
+    }, site)
+    await expect.poll(async () => (await state()).tabs.length).toBe(3)
+    expect((await state()).tabs.filter((t) => t.url.endsWith('/popup')).every((t) => t.private)).toBe(true)
+
+    // Nothing was ever allowed, so a silent permission query answers "denied".
+    const geo = await app.evaluate(async ({ webContents }, url) => {
+      const page = webContents.getAllWebContents().find((w) => w.getType() === 'window' && w.getURL() === url)
+      return page!.executeJavaScript(`navigator.permissions.query({ name: 'geolocation' }).then((p) => p.state)`)
+    }, site)
+    expect(geo).toBe('denied')
+  } finally {
+    await app.close()
+    server.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
