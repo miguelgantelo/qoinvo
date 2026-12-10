@@ -39,10 +39,10 @@
 Nothing.
 
 ## Pending / not done
-- Tailwind class editing, SCSS/Less, CSS-in-JS and source maps: use Copy CSS.
+- SCSS/Less/CSS-in-JS are not written back to source (plain CSS and CSS modules only); the inspector does show the original file and line when a source map exists. Tailwind classes can be edited live but are not saved.
 - Framework adapters; project and device selectors in the main layout.
-- Favorite elements and inspection history. DevTools for a selected device.
-- Resizable side (project, AI) and bottom panels.
+- Favorite elements and inspection history.
+- Signed installers (needs certificates), Windows/macOS CI for the e2e suite, real screenshots for the site.
 
 ## Editor, project, debug and AI limits
 - Edits are inline `!important` styles on one element; the saved rule may match more elements,
@@ -52,14 +52,13 @@ Nothing.
 - A rule is written only if exactly one rule in the file has that selector and media query.
 - Command runner uses pipes, not a PTY: full-screen or prompt-heavy tools will not work.
 - Console, network and diagnostics cover the tab, not device viewports.
-- The AI assistant was tested only against a local fake server; no real model was called.
-  Replies are not streamed and there is no conversation history.
+- The AI assistant is a chat (setup lives in Settings). It was tested against a local fake server and its error paths (401, 500, empty answer, no server); a real model was not exercised in CI. Replies are not streamed; follow-ups resend the last 3 exchanges. The text is sent straight away unless "review before sending" is on in Settings. The saved key is encrypted with the system keyring; where Linux has none it only lives in memory.
 - `npm run package` builds the AppImage and tar.gz (0.2.0) on Linux; the AppImage starts and stays up. Windows and macOS installers were never built or run.
 - `npm audit`: 0 in production dependencies. 12 remain in electron-builder's tooling (`tar`, `minimatch`, `glob`); the only fix is a downgrade to electron-builder 24. They matter only when packaging untrusted archives.
 
 ## Known limitations
 - Permissions: geolocation, notifications, camera/microphone, clipboard and fullscreen ask first (optionally remembered per site); everything else is denied.
-- Session restore keeps tab URLs only, not history or scroll position. Private tabs are not restored.
+- Session restore keeps each tab's back/forward list (30 entries), scroll/page state and pinned tabs. Private tabs are not restored.
 - Private tabs use an in-memory partition, deny all permissions and are not in history; they share the process of the app and are not a privacy guarantee against the page itself.
 - Zoom is remembered per site (origin). Favicons are fetched by the main process and shown as small data URLs.
 - Renderer CSP: strict in the built app; the dev server (`npm run dev`) still needs inline scripts and websockets.
@@ -83,7 +82,7 @@ Nothing.
 - The tree is read on open, navigation and Refresh; later DOM mutations need Refresh.
 - No iframe or shadow DOM contents. Pseudo-element and pseudo-state rules are not listed.
 - Override detection is computed here and does not model @layer, @scope or :host precedence.
-- Source references are the served stylesheet name and line; no source maps yet.
+- Source references are the served stylesheet name and line, or the original file and line when the stylesheet has a source map.
 
 ## Tests
 - Unit (`tests/core.test.ts`): address parsing, persistence.
@@ -101,6 +100,7 @@ Nothing.
 - Unit (`tests/colors.test.ts`, `tests/extension.test.ts`): palette variables, VS Code extension core and command.
 - E2E (`tests/e2e/tabs.spec.ts`, `realworld.spec.ts`): favicons, mute, crash, private tabs, view source, save page, zoom, colours, downloads, real Vite.
 - E2E (`tests/e2e/phases.spec.ts`): editor to source, project and git, debug panel, AI, palette.
+- E2E (`security.spec.ts`, `ai-errors.spec.ts`, `a11y.spec.ts`, `shortcuts.spec.ts`, `sourcemap.spec.ts`, `layout.spec.ts`, `packaged.spec.ts`) and unit (`sourcemap`, `projects`, `update`).
 
 ## Architecture decisions
 | Decision | Why |
@@ -132,9 +132,18 @@ Layout: `src/main` (window, tabs, storage), `src/preload` (bridge), `src/rendere
 - Colours: presets and free pickers for the main and highlight colours; they tint the whole interface and persist.
 - Simulator "overflow" investigated: layout, viewport and scale were all correct (390 px, DPR 3); the clipped right edge in screenshots was a capture artifact, not a layout bug.
 - VS Code extension: dev-server port detection (`qoinvo.detectPort`), logic split into `lib.js` with unit tests.
-- Tests now: 45 unit, 29 E2E (one retry allowed for coordinate-click flakes).
+- Tests now: 55 unit, 47 E2E (one retry allowed for coordinate-click flakes).
+
+## Completed (2026-12-10): product and audit pass
+- Manual update check (Settings > Datos) against the GitHub releases; no auto-install.
+- Session keeps history, page state and pinned tabs. Resizable project, assistant, extensions and debug panels. F12 opens DevTools for the device on screen.
+- Inspector: CSS source maps, live class editor.
+- Assistant rebuilt as a chat; provider/key in Settings; optional review before sending.
+- Security fixes: popups from private tabs stay private; permission *checks* denied by default; only previews produced by the main process can be written to source; undecryptable key counts as no key; AI requests time out.
+- New tests: security regressions (page has no bridge/Node, `call` allowlist, no project reads), AI error paths, packaged-app smoke test (skipped when `release/linux-unpacked` is missing), axe scan of the interface (all colour presets), keyboard shortcuts, source maps, resizing, project access.
 
 ## Next tasks
-1. Try the assistant with a real provider.
-2. Build and test the Windows and macOS installers; sign them.
-3. DevTools and console for the selected device.
+1. Try the assistant with a real provider (from the installed app: the dev build cannot read keys saved by it).
+2. Build, test and sign the Windows and macOS installers.
+3. Run the e2e suite in CI on Windows and macOS.
+4. Real screenshots for the site (needs OS-level capture).

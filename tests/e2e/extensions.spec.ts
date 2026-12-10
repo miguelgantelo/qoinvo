@@ -22,7 +22,9 @@ test('imports a Chrome extension, runs it, bookmarks, and removes it', async () 
     env: { ...process.env, DEVBROWSER_USER_DATA: join(dir, 'profile'), DEVBROWSER_CHROME_DIR: join(dir, 'chrome') }
   })
   try {
-    const ui = await app.firstWindow()
+    // firstWindow() may be a DevTools or helper window; take the interface itself.
+    await expect.poll(() => app.windows().some((p) => p.url().endsWith('renderer/index.html'))).toBe(true)
+    const ui = app.windows().find((p) => p.url().endsWith('renderer/index.html'))!
     await ui.getByRole('button', { name: 'Extensiones', exact: true }).click()
     const card = ui.getByRole('article', { name: 'Marker' })
     await card.getByRole('button', { name: 'Añadir' }).click()
