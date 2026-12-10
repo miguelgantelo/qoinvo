@@ -16,6 +16,7 @@ replacement
 >>>>>>> REPLACE
 \`\`\``
 
+const REQUEST_TIMEOUT_MS = 120_000
 const DEFAULTS: Config = { provider: 'anthropic', model: 'claude-opus-5-5', baseUrl: '' }
 
 export class Ai {
@@ -43,7 +44,7 @@ export class Ai {
   }
 
   private setKey(key: string): void {
-    const encrypt = key && safeStorage.isEncryptionAvailable()
+    const encrypt = key && canEncrypt()
     this.memoryKey = encrypt ? '' : key
     this.store.set('ai-key', encrypt ? safeStorage.encryptString(key).toString('base64') : '')
   }
@@ -70,6 +71,7 @@ export class Ai {
     const response = await fetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
       redirect: 'error',
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       headers: { 'content-type': 'application/json', ...(apiKey && { authorization: `Bearer ${apiKey}` }) },
       body: JSON.stringify({ model, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: prompt }] })
     })
@@ -79,6 +81,12 @@ export class Ai {
     if (!text) throw new Error('El proveedor no devolvió texto')
     return text
   }
+}
+
+/** On Linux without a keyring Electron falls back to "basic_text", which is not encryption: keep the key in memory instead. */
+function canEncrypt(): boolean {
+  if (!safeStorage.isEncryptionAvailable()) return false
+  return process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text'
 }
 
 function isSafe(url: string): boolean {
