@@ -63,6 +63,8 @@ test('simulates one device at a time with frame, island and zoom', async () => {
   await chooser.getByRole('button', { name: 'Móvil', exact: true }).click()
   await expect(ui.getByRole('region', { name: 'Tablet' })).toBeHidden()
   await expect(ui.locator('[data-island]')).toHaveCount(1)
+  // The page sits below the island and above the home indicator, like a mobile browser: 844 - 59 - 34, 1024 - 24 - 20.
+  await expect.poll(() => inDevices('innerHeight')).toEqual([751, 980])
   await chooser.getByRole('button', { name: 'Tablet', exact: true }).click()
   await expect(ui.getByRole('region', { name: 'Móvil' })).toBeHidden()
   await expect(ui.getByRole('region', { name: 'Tablet' }).locator('[data-kind="tablet"]')).toBeVisible()
@@ -125,7 +127,8 @@ test('adds, resizes, rotates, focuses and removes devices', async () => {
   await ui.getByLabel('Ancho').press('Enter')
   await expect.poll(() => inDevices('innerWidth')).toEqual([500, 768, 1366])
   await ui.getByRole('button', { name: 'Girar' }).click()
-  await expect.poll(() => inDevices('innerWidth')).toEqual([768, 844, 1366])
+  // Landscape: the island moves to the side, so the page loses 59 px on each: 844 - 118.
+  await expect.poll(() => inDevices('innerWidth')).toEqual([726, 768, 1366])
 
   await ui.getByRole('button', { name: 'Enfocar Tablet' }).click()
   await expect(ui.getByRole('region', { name: 'Portátil' })).toBeHidden()

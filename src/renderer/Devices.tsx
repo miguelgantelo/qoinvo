@@ -265,6 +265,7 @@ function Frame({ device, url, zoom, position, hidden, focused, selected, safeAre
   const kind = kindOf(device)
   const bezel = BEZEL[kind]
   const inset = safeArea(device)
+  const page = safeAreas && kind !== 'screen' ? inset : { top: 0, right: 0, bottom: 0, left: 0 }
   const landscape = device.width > device.height
   const view = useRef<Electron.WebviewTag>(null)
   // Only the first URL: later navigation is driven by the main process.
@@ -324,7 +325,10 @@ function Frame({ device, url, zoom, position, hidden, focused, selected, safeAre
           style={{ padding: bezel, transform: `scale(${zoom})`, borderRadius: OUTER_RADIUS[kind] }}
         >
           <div className="relative overflow-hidden bg-white" style={{ width: device.width, height: device.height, borderRadius: INNER_RADIUS[kind] }}>
-            <webview ref={view} src={src} style={{ width: '100%', height: '100%' }} />
+            {/* Like a mobile browser, the page stays between the island/status bar and the home indicator. */}
+            <div className="absolute" style={{ top: page.top, right: page.right, bottom: page.bottom, left: page.left }}>
+              <webview ref={view} src={src} style={{ width: '100%', height: '100%' }} />
+            </div>
             {safeAreas && kind !== 'screen' && (
               // Drawn over the page to show what hardware and system bars would cover.
               <div aria-hidden className="pointer-events-none absolute inset-0">

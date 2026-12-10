@@ -148,15 +148,16 @@ export class Devices {
       { name: 'prefers-reduced-motion', value: device.reducedMotion ? 'reduce' : '' }
     ]
     try {
+      // The page lives between the island and the home indicator, as in a mobile browser.
+      const inset = this.workspace.safeAreas ? safeArea(device) : { top: 0, right: 0, bottom: 0, left: 0 }
       await send('Emulation.setDeviceMetricsOverride', {
-        width: device.width,
-        height: device.height,
+        width: device.width - inset.left - inset.right,
+        height: device.height - inset.top - inset.bottom,
         deviceScaleFactor: device.dpr,
         mobile: device.mobile
       })
       await send('Emulation.setTouchEmulationEnabled', { enabled: device.mobile, maxTouchPoints: 5 })
-      // Experimental in Chromium: pages using env(safe-area-inset-*) react to it where supported.
-      await send('Emulation.setSafeAreaInsetsOverride', { insets: this.workspace.safeAreas ? safeArea(device) : {} }).catch(() => {})
+      await send('Emulation.setSafeAreaInsetsOverride', { insets: {} }).catch(() => {})
       await send('Emulation.setEmulatedMedia', { features })
       await send('Network.emulateNetworkConditions', NETWORKS[device.network])
     } catch (error) {
