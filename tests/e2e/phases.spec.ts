@@ -193,7 +193,7 @@ test('assistant sends only the reviewed text and applies a change after approval
   await side.getByLabel('URL base').fill(`http://${site}/v1`)
   await side.getByRole('button', { name: 'Guardar proveedor' }).click()
   await side.getByLabel('Pregunta').fill('why red?')
-  await side.getByRole('button', { name: 'Revisar lo que se enviará' }).click()
+  await side.getByRole('button', { name: 'Enviar', exact: true }).click()
   const payload = await side.getByLabel('Datos a enviar').inputValue()
   expect(payload).toContain('fixture warning')
   expect(payload).not.toContain('.never')

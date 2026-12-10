@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { Settings2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { useResize } from './useResize'
 import { errorText, services, type AiSettings, type Preview } from '../shared/services'
 import { parseProposals, type Proposal } from '../shared/source'
@@ -10,6 +11,13 @@ export interface Selection {
 
 const field = 'h-7 min-w-0 rounded border border-line bg-chrome px-2 select-text'
 const action = 'rounded-md border border-line px-2 py-0.5 hover:bg-line disabled:opacity-40'
+const HISTORY_TURNS = 3
+const HISTORY_CHARS = 2000
+
+interface Turn {
+  role: 'user' | 'assistant' | 'error'
+  text: string
+}
 
 export function AIPanel({ url, selection }: { url: string; selection: Selection | null }) {
   const [width, handle] = useResize('asistente', 384, 280, 800, 'left')
@@ -20,10 +28,11 @@ export function AIPanel({ url, selection }: { url: string; selection: Selection 
   const [files, setFiles] = useState<string[]>([])
   const [picked, setPicked] = useState<string[]>([])
   const [payload, setPayload] = useState<string | null>(null)
-  const [reply, setReply] = useState('')
+  const [turns, setTurns] = useState<Turn[]>([])
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
   const [setup, setSetup] = useState(false)
+  const [setupError, setSetupError] = useState('')
+  const end = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     void services.aiSettings().then((loaded) => {
@@ -33,14 +42,11 @@ export function AIPanel({ url, selection }: { url: string; selection: Selection 
     })
     void services.listFiles().then(setFiles)
   }, [])
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end' })
+  }, [turns, payload, busy])
 
-  const run = (work: () => Promise<unknown>) => {
-    setError('')
-    setBusy(true)
-    void work()
-      .catch((reason) => setError(errorText(reason)))
-      .finally(() => setBusy(false))
-  }
+  const say = (turn: Turn) => setTurns((all) => [...all, turn])
   // Anything that changes what would be sent discards the reviewed payload.
   const edit = <T,>(set: (value: T) => void) => (value: T) => {
     setPayload(null)
@@ -49,87 +55,169 @@ export function AIPanel({ url, selection }: { url: string; selection: Selection 
 
   if (!settings) return null
   const host = settings.baseUrl ? URL.parse(settings.baseUrl)?.host : settings.provider === 'anthropic' ? 'api.anthropic.com' : 'tu servidor'
+  const configured = settings.hasKey || settings.provider === 'openai'
 
-  const build = () =>
-    run(async () => {
-      const parts = [question]
-      if (include.url) parts.push(`Page URL: ${url}`)
-      if (include.element && selection) parts.push(`Selected element ${selection.selector}:\n${selection.html.slice(0, 4000)}`)
-      if (include.console) {
-        const entries = (await services.consoleEntries()).filter((e) => e.level === 'error' || e.level === 'warning').slice(-20)
-        if (entries.length) parts.push(`Console:\n${entries.map((e) => `${e.level}: ${e.text} ${e.source}`).join('\n')}`)
-      }
-      for (const file of picked) parts.push(`File ${file}:\n~~~~\n${await services.readFile(file)}\n~~~~`)
-      setPayload(parts.join('\n\n'))
-    })
+  const build = async () => {
+    const parts = [question]
+    const earlier = turns.filter((t) => t.role !== 'error').slice(-HISTORY_TURNS * 2)
+    if (earlier.length) parts.push(`Conversation so far:\n${earlier.map((t) => `${t.role}: ${t.text.slice(0, HISTORY_CHARS)}`).join('\n')}`)
+    if (include.url) parts.push(`Page URL: ${url}`)
+    if (include.element && selection) parts.push(`Selected element ${selection.selector}:\n${selection.html.slice(0, 4000)}`)
+    if (include.console) {
+      const entries = (await services.consoleEntries()).filter((e) => e.level === 'error' || e.level === 'warning').slice(-20)
+      if (entries.length) parts.push(`Console:\n${entries.map((e) => `${e.level}: ${e.text} ${e.source}`).join('\n')}`)
+    }
+    for (const file of picked) parts.push(`File ${file}:\n~~~~\n${await services.readFile(file)}\n~~~~`)
+    return parts.join('\n\n')
+  }
 
-  const save = () =>
-    run(async () => {
-      setSettings(await services.saveAiSettings(settings, key))
-      setKey('')
-      setPayload(null)
-    })
+  const prepare = () => {
+    if (!question.trim() || busy) return
+    setBusy(true)
+    void build()
+      .then(setPayload, (reason) => say({ role: 'error', text: errorText(reason) }))
+      .finally(() => setBusy(false))
+  }
+
+  const send = () => {
+    if (payload === null) return
+    const sent = payload
+    const asked = question
+    setPayload(null)
+    setQuestion('')
+    say({ role: 'user', text: asked })
+    setBusy(true)
+    void services
+      .askAi(sent)
+      .then((reply) => say({ role: 'assistant', text: reply }), (reason) => say({ role: 'error', text: errorText(reason) }))
+      .finally(() => setBusy(false))
+  }
+
+  const save = () => {
+    setSetupError('')
+    void services.saveAiSettings(settings, key).then(
+      (saved) => {
+        setSettings(saved)
+        setKey('')
+        setPayload(null)
+        setSetup(false)
+      },
+      (reason) => setSetupError(errorText(reason))
+    )
+  }
+
+  const chip = (label: string, on: boolean, toggle: () => void, disabled = false) => (
+    <button
+      type="button"
+      aria-pressed={on}
+      disabled={disabled}
+      onClick={toggle}
+      className={`rounded-full border px-2 py-0.5 disabled:opacity-40 ${on ? 'border-accent bg-accent/15' : 'border-line hover:bg-line'}`}
+    >
+      {label}
+    </button>
+  )
 
   return (
     <div className="relative flex shrink-0" style={{ width }}>
       {handle}
-    <aside aria-label="Asistente de IA" className="flex w-full flex-col gap-2 overflow-auto border-l border-line bg-surface p-3 text-xs">
-      <details open={setup} onToggle={(e) => setSetup(e.currentTarget.open)}>
-        <summary className="cursor-pointer font-medium">Proveedor</summary>
-        <div className="grid gap-1 pt-1">
-          <select aria-label="Proveedor" value={settings.provider} onChange={(e) => setSettings({ ...settings, provider: e.target.value as AiSettings['provider'] })} className={field}>
-            <option value="anthropic">Anthropic</option>
-            <option value="openai">Compatible con OpenAI (incluye servidores locales)</option>
-          </select>
-          <input aria-label="Modelo" placeholder="Modelo" value={settings.model} onChange={(e) => setSettings({ ...settings, model: e.target.value })} className={field} />
-          <input aria-label="URL base" placeholder={settings.provider === 'openai' ? 'http://localhost:11434/v1' : 'URL base (opcional)'} value={settings.baseUrl} onChange={(e) => setSettings({ ...settings, baseUrl: e.target.value })} className={field} />
-          <input aria-label="Clave de API" type="password" placeholder={settings.hasKey ? 'Clave guardada — escribe para cambiarla' : 'Clave de API'} value={key} onChange={(e) => setKey(e.target.value)} className={field} />
-          <button type="button" className={action} onClick={save}>Guardar proveedor</button>
-        </div>
-      </details>
-
-      <textarea aria-label="Pregunta" rows={3} placeholder="¿Qué quieres que revise?" value={question} onChange={(e) => edit(setQuestion)(e.target.value)} className="rounded border border-line bg-chrome p-2 select-text" />
-      <div className="flex flex-wrap gap-3">
-        {(['url', 'element', 'console'] as const).map((name) => (
-          <label key={name} className="flex items-center gap-1">
-            <input type="checkbox" disabled={name === 'element' && !selection} checked={include[name]} onChange={(e) => edit(setInclude)({ ...include, [name]: e.target.checked })} />
-            {name === 'element' ? `elemento ${selection?.selector ?? '(elige uno en el inspector)'}` : name === 'url' ? 'dirección' : 'consola'}
-          </label>
-        ))}
-      </div>
-      {files.length > 0 && (
-        <details>
-          <summary>Archivos del proyecto ({picked.length} elegidos)</summary>
-          <div className="max-h-40 overflow-auto">
-            {files.map((file) => (
-              <label key={file} className="flex items-center gap-1">
-                <input type="checkbox" checked={picked.includes(file)} onChange={(e) => edit(setPicked)(e.target.checked ? [...picked, file] : picked.filter((f) => f !== file))} />
-                {file}
-              </label>
-            ))}
-          </div>
-        </details>
-      )}
-      <button type="button" className={action} disabled={!question.trim() || busy} onClick={build}>Revisar lo que se enviará</button>
-      {payload !== null && (
-        <>
-          <textarea aria-label="Datos a enviar" rows={10} value={payload} onChange={(e) => setPayload(e.target.value)} className="rounded border border-accent bg-chrome p-2 font-mono select-text" />
-          <button type="button" className={action} disabled={busy} onClick={() => run(async () => { setReply(''); setReply(await services.askAi(payload)) })}>
-            Enviar a {host}
+      <aside aria-label="Asistente de IA" className="flex h-full w-full flex-col overflow-hidden border-l border-line bg-surface text-xs">
+        <header className="flex items-center gap-2 border-b border-line px-3 py-2">
+          <strong className="flex-1">Asistente</strong>
+          <span className="truncate text-muted">{settings.model || 'sin modelo'} · {host}</span>
+          <button type="button" aria-label="Configurar proveedor" aria-pressed={setup} title="Configurar proveedor" className="grid size-6 place-items-center rounded hover:bg-line" onClick={() => setSetup((open) => !open)}>
+            <Settings2 size={14} />
           </button>
-        </>
-      )}
-      {busy && <p role="status">Trabajando…</p>}
-      {error && <p role="alert">{error}</p>}
-      {reply && (
-        <>
-          <pre aria-label="Respuesta" className="overflow-auto font-sans whitespace-pre-wrap select-text">{reply}</pre>
-          {parseProposals(reply).map((proposal, i) => (
-            <Change key={`${reply.length}-${i}`} proposal={proposal} />
-          ))}
-        </>
-      )}
-    </aside>
+        </header>
+
+        {setup && (
+          <div className="grid gap-1 border-b border-line p-3">
+            <p className="text-muted">¿Qué modelo responde? Anthropic usa tu clave de API; «Compatible con OpenAI» sirve para Ollama, LM Studio y servidores propios.</p>
+            <select aria-label="Proveedor" value={settings.provider} onChange={(e) => setSettings({ ...settings, provider: e.target.value as AiSettings['provider'] })} className={field}>
+              <option value="anthropic">Anthropic</option>
+              <option value="openai">Compatible con OpenAI (incluye servidores locales)</option>
+            </select>
+            <input aria-label="Modelo" placeholder="Modelo" value={settings.model} onChange={(e) => setSettings({ ...settings, model: e.target.value })} className={field} />
+            <input aria-label="URL base" placeholder={settings.provider === 'openai' ? 'http://localhost:11434/v1' : 'URL base (opcional)'} value={settings.baseUrl} onChange={(e) => setSettings({ ...settings, baseUrl: e.target.value })} className={field} />
+            <input aria-label="Clave de API" type="password" placeholder={settings.hasKey ? 'Clave guardada — escribe para cambiarla' : 'Clave de API'} value={key} onChange={(e) => setKey(e.target.value)} className={field} />
+            <button type="button" className={action} onClick={save}>Guardar proveedor</button>
+            {setupError && <p role="alert">{setupError}</p>}
+          </div>
+        )}
+
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-3" role="log" aria-label="Conversación">
+          {turns.length === 0 && payload === null && (
+            <div className="grid gap-1 text-muted">
+              <p>Pregunta sobre la página que tienes abierta: un estilo que no se aplica, un error de la consola, un elemento que se ve mal.</p>
+              <p>Solo se envía lo que marques debajo, y antes de enviar ves el texto exacto. Nada se cambia en tu código sin que lo apruebes.</p>
+            </div>
+          )}
+          {turns.map((turn, i) =>
+            turn.role === 'user' ? (
+              <p key={i} className="ml-8 self-end rounded-lg bg-accent/15 px-3 py-2 whitespace-pre-wrap select-text">{turn.text}</p>
+            ) : turn.role === 'error' ? (
+              <p key={i} role="alert" className="rounded-lg border border-line px-3 py-2">{turn.text}</p>
+            ) : (
+              <div key={i} className="mr-4 grid gap-2">
+                <p aria-label="Respuesta" className="rounded-lg bg-chrome px-3 py-2 whitespace-pre-wrap select-text">{turn.text}</p>
+                {parseProposals(turn.text).map((proposal, n) => (
+                  <Change key={`${i}-${n}`} proposal={proposal} />
+                ))}
+              </div>
+            )
+          )}
+          {payload !== null && (
+            <div className="grid gap-1 rounded-lg border border-accent p-2">
+              <label htmlFor="ai-payload" className="font-medium">Esto es lo que se enviará. Puedes editarlo.</label>
+              <textarea id="ai-payload" aria-label="Datos a enviar" rows={9} value={payload} onChange={(e) => setPayload(e.target.value)} className="rounded border border-line bg-chrome p-2 font-mono select-text" />
+              <div className="flex gap-1">
+                <button type="button" className={`${action} flex-1`} disabled={busy} onClick={send}>Enviar a {host}</button>
+                <button type="button" className={action} onClick={() => setPayload(null)}>Cancelar</button>
+              </div>
+            </div>
+          )}
+          {busy && payload === null && <p role="status" className="text-muted">Pensando…</p>}
+          <div ref={end} />
+        </div>
+
+        <div className="grid gap-2 border-t border-line p-3">
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Contexto que se adjunta">
+            {chip('Dirección', include.url, () => edit(setInclude)({ ...include, url: !include.url }))}
+            {chip(selection ? `Elemento ${selection.selector.split(' > ').pop()}` : 'Elemento', include.element && !!selection, () => edit(setInclude)({ ...include, element: !include.element }), !selection)}
+            {chip('Consola', include.console, () => edit(setInclude)({ ...include, console: !include.console }))}
+            {files.length > 0 && (
+              <details className="relative">
+                <summary className={`cursor-pointer rounded-full border px-2 py-0.5 ${picked.length ? 'border-accent bg-accent/15' : 'border-line hover:bg-line'}`}>Archivos ({picked.length})</summary>
+                <div className="absolute bottom-full z-10 mb-1 max-h-48 w-64 overflow-auto rounded border border-line bg-surface p-2 shadow-lg">
+                  {files.map((file) => (
+                    <label key={file} className="flex items-center gap-1">
+                      <input type="checkbox" checked={picked.includes(file)} onChange={(e) => edit(setPicked)(e.target.checked ? [...picked, file] : picked.filter((f) => f !== file))} />
+                      {file}
+                    </label>
+                  ))}
+                </div>
+              </details>
+            )}
+          </div>
+          <div className="flex items-end gap-1">
+            <textarea
+              aria-label="Pregunta"
+              rows={2}
+              placeholder={configured ? 'Pregunta sobre esta página…' : 'Configura primero el proveedor (el engranaje)'}
+              value={question}
+              onChange={(e) => edit(setQuestion)(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault()
+                  prepare()
+                }
+              }}
+              className="min-w-0 flex-1 resize-none rounded border border-line bg-chrome p-2 select-text"
+            />
+            <button type="button" className={`${action} h-9`} disabled={!question.trim() || busy || !configured} onClick={prepare}>Enviar</button>
+          </div>
+        </div>
+      </aside>
     </div>
   )
 }
