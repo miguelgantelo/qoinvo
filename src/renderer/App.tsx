@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, Bot, Bug, Code, FolderCode, House, MonitorSmartphone, Plus, Puzzle, RotateCw, Search, Settings, SquareDashedMousePointer, Star, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bot, Bug, Code, FolderCode, House, MonitorSmartphone, Plus, Puzzle, RotateCw, Search, Settings, SquareDashedMousePointer, Star, VenetianMask, Volume2, VolumeX, X } from 'lucide-react'
 import { ExtensionsPanel } from './ExtensionsPanel'
 import type { Api, State, Tab, Theme } from '../shared/ipc'
 import { services, type Project } from '../shared/services'
@@ -76,6 +76,7 @@ export function App() {
 
   const commands: PaletteCommand[] = [
     { label: 'Nueva pestaña', run: () => browser.run({ type: 'new' }) },
+    { label: 'Nueva pestaña privada', run: () => browser.run({ type: 'newPrivate' }) },
     { label: 'Cerrar pestaña', run: () => browser.run({ type: 'close', id: tab.id }) },
     { label: 'Reabrir pestaña cerrada', run: () => browser.run({ type: 'reopen' }) },
     { label: 'Imprimir la página', run: () => browser.run({ type: 'print' }) },
@@ -208,14 +209,19 @@ function IconButton(props: { label: string; onClick: () => void; disabled?: bool
 }
 
 function TabStrip({ tabs, activeId }: { tabs: Tab[]; activeId: number }) {
+  const strip = useRef<HTMLDivElement>(null)
+  // With many tabs the strip scrolls; the active one is brought into view.
+  useEffect(() => {
+    strip.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [activeId, tabs.length])
   return (
     <div className="flex items-center gap-1.5 px-3 pt-2.5">
       <img src={logo} alt="" className="mr-1 size-6" draggable={false} />
-      <div role="tablist" aria-label="Pestañas del navegador" className="flex min-w-0 gap-1.5">
+      <div ref={strip} role="tablist" aria-label="Pestañas del navegador" className="flex min-w-0 gap-1.5 overflow-x-auto [scrollbar-width:none]">
         {tabs.map((tab) => (
           <div
             key={tab.id}
-            className={`flex h-9 ${tab.pinned ? 'w-24' : 'w-52'} min-w-0 items-center rounded-t-xl pr-1 transition-colors ${tab.id === activeId ? 'bg-surface font-medium shadow-[inset_0_2px_0_var(--accent2)]' : 'text-muted hover:bg-surface/60'}`}
+            className={`flex h-9 shrink-0 ${tab.pinned ? 'w-24' : 'w-52'} min-w-0 items-center rounded-t-xl pr-1 transition-colors ${tab.id === activeId ? 'bg-surface font-medium shadow-[inset_0_2px_0_var(--accent2)]' : 'text-muted hover:bg-surface/60'}`}
             draggable
             onDragStart={(e) => e.dataTransfer.setData('text/tab', String(tab.id))}
             onDragOver={(e) => e.preventDefault()}
@@ -234,11 +240,23 @@ function TabStrip({ tabs, activeId }: { tabs: Tab[]; activeId: number }) {
               role="tab"
               aria-selected={tab.id === activeId}
               title={tab.url}
-              className="h-full min-w-0 flex-1 truncate pl-3 text-left"
+              className="flex h-full min-w-0 flex-1 items-center gap-1.5 pl-3 text-left"
               onClick={() => browser.run({ type: 'activate', id: tab.id })}
             >
-              {tab.loading ? 'Cargando…' : tab.title}
+              {tab.private && <VenetianMask size={14} aria-label="Pestaña privada" className="shrink-0 text-accent" />}
+              {tab.favicon && !tab.private && <img src={tab.favicon} alt="" className="size-4 shrink-0" draggable={false} />}
+              <span className="truncate">{tab.loading ? 'Cargando…' : tab.title}</span>
             </button>
+            {(tab.audible || tab.muted) && (
+              <button
+                type="button"
+                aria-label={tab.muted ? 'Activar sonido' : 'Silenciar pestaña'}
+                className="grid size-6 place-items-center rounded hover:bg-line"
+                onClick={() => browser.run({ type: 'mute', id: tab.id })}
+              >
+                {tab.muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
+              </button>
+            )}
             {!tab.pinned && <button
               type="button"
               aria-label={`Cerrar ${tab.title}`}

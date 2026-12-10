@@ -103,13 +103,15 @@ app.whenReady().then(async () => {
   const history = new History(store)
   const downloads = new Downloads(session.defaultSession, () => publish())
   let found = ''
-  const tabs = new Tabs(window, () => publish(), (contents) => {
+  const tabs = new Tabs(window, () => publish(), (contents, isPrivate) => {
     logs.monitor(contents)
-    contents.on('context-menu', (_event, params) => pageMenu(contents, params, (url) => tabs.open(url)))
+    contents.on('context-menu', (_event, params) => pageMenu(contents, params, (url) => tabs.open(url, isPrivate)))
     const visit = () => history.add(contents.getURL(), contents.getTitle())
-    contents.on('did-finish-load', visit)
-    contents.on('did-navigate-in-page', visit)
-    contents.on('page-title-updated', visit)
+    if (!isPrivate) {
+      contents.on('did-finish-load', visit)
+      contents.on('did-navigate-in-page', visit)
+      contents.on('page-title-updated', visit)
+    }
     contents.on('found-in-page', (_e, result) => {
       found = `${result.activeMatchOrdinal}/${result.matches}`
       publish()
@@ -141,9 +143,10 @@ app.whenReady().then(async () => {
   function publish(): void {
     if (restoring || window.isDestroyed()) return
     const next = state()
+    const kept = next.tabs.filter((t) => !t.private)
     store.set('session', {
-      urls: next.tabs.map((t) => t.url),
-      active: next.tabs.findIndex((t) => t.id === next.activeId)
+      urls: kept.map((t) => t.url),
+      active: Math.max(0, kept.findIndex((t) => t.id === next.activeId))
     } satisfies Session)
     window.webContents.send('state', next)
     devices.follow(next.tabs.find((t) => t.id === next.activeId)?.url ?? 'about:blank')
@@ -222,17 +225,22 @@ app.whenReady().then(async () => {
         bookmarks = bookmarks.filter((b) => b.url !== command.url)
         store.set('bookmarks', bookmarks)
         return publish()
+      case 'newPrivate': return tabs.open('about:blank', true)
+      case 'mute': return tabs.mute(command.id)
       case 'pin': return tabs.pin(command.id)
       case 'duplicate': return tabs.duplicate(command.id)
       case 'closeOthers': return tabs.closeOthers(command.id)
       case 'closeRight': return tabs.closeRight(command.id)
       case 'moveTab': return tabs.move(command.id, Number(command.to))
       case 'tabMenu': {
-        const pinned = tabs.snapshot().find((t) => t.id === command.id)?.pinned
+        const info = tabs.snapshot().find((t) => t.id === command.id)
+        const pinned = info?.pinned
+        const muted = info?.muted
         const id = command.id
         return Menu.buildFromTemplate([
           { label: 'Duplicar pestaña', click: () => run({ type: 'duplicate', id }) },
           { label: pinned ? 'Desfijar pestaña' : 'Fijar pestaña', click: () => run({ type: 'pin', id }) },
+          { label: muted ? 'Activar sonido' : 'Silenciar pestaña', click: () => run({ type: 'mute', id }) },
           { type: 'separator' },
           { label: 'Cerrar pestañas a la derecha', click: () => run({ type: 'closeRight', id }) },
           { label: 'Cerrar las demás', click: () => run({ type: 'closeOthers', id }) },
@@ -374,6 +382,7 @@ app.whenReady().then(async () => {
         label: 'Navegador',
         submenu: [
           item('Nueva pestaña', 'CmdOrCtrl+T', newTab),
+          item('Nueva pestaña privada', 'CmdOrCtrl+Shift+N', () => run({ type: 'newPrivate' })),
           item('Cerrar pestaña', 'CmdOrCtrl+W', () => tabs.close(tabs.activeId)),
           item('Reabrir pestaña cerrada', 'CmdOrCtrl+Shift+T', () => tabs.reopen()),
           item('Historial', 'CmdOrCtrl+H', () => window.webContents.send('menu', 'history')),

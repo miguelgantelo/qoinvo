@@ -11,6 +11,12 @@ export interface Tab {
   canGoBack: boolean
   canGoForward: boolean
   pinned: boolean
+  /** Private tab: in-memory profile, not in history or the saved session. */
+  private: boolean
+  /** Small data URL of the site's icon, when it has one. */
+  favicon?: string
+  audible: boolean
+  muted: boolean
   error?: string
 }
 
@@ -44,7 +50,7 @@ export interface Bookmark {
 }
 
 export type Command =
-  | { type: 'new' }
+  | { type: 'new' | 'newPrivate' }
   | { type: 'close' | 'activate'; id: number }
   | { type: 'navigate'; input: string }
   | { type: 'back' | 'forward' | 'reload' | 'stop' | 'home' | 'devtools' | 'bookmark' }
@@ -54,7 +60,7 @@ export type Command =
   | { type: 'find'; text: string; forward: boolean; first: boolean }
   | { type: 'findStop' | 'clearDownloads' | 'clearHistory' | 'clearData' | 'reopen' | 'print' }
   | { type: 'showDownload'; id: number }
-  | { type: 'pin' | 'duplicate' | 'closeOthers' | 'closeRight' | 'tabMenu'; id: number }
+  | { type: 'pin' | 'mute' | 'duplicate' | 'closeOthers' | 'closeRight' | 'tabMenu'; id: number }
   | { type: 'moveTab'; id: number; to: number }
   | { type: 'removeBookmark' | 'removeHistory'; url: string }
 

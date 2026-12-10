@@ -1,4 +1,4 @@
-import { WebContentsView, type BrowserWindow, type WebContents } from 'electron'
+import { WebContentsView, session, type BrowserWindow, type WebContents } from 'electron'
 import type { Bounds, Tab } from '../shared/ipc'
 import { DEFAULT_SEARCH, toURL } from '../shared/url'
 
@@ -7,10 +7,15 @@ interface Entry {
   view: WebContentsView
   url: string
   pinned: boolean
+  /** In-memory profile: no history, no saved session, everything dropped with the last private tab. */
+  private: boolean
+  favicon?: string
   error?: string
 }
 
 const ABORTED = -3
+const PRIVATE_PARTITION = 'qoinvo-private'
+const MAX_FAVICON_BYTES = 64 * 1024
 
 /** One sandboxed WebContentsView per tab; only the active one is visible. */
 export class Tabs {
@@ -26,17 +31,18 @@ export class Tabs {
   constructor(
     private readonly window: BrowserWindow,
     private readonly onChange: () => void,
-    private readonly onCreate: (contents: WebContents) => void = () => {}
+    private readonly onCreate: (contents: WebContents, isPrivate: boolean) => void = () => {}
   ) {}
 
-  open(url = 'about:blank'): void {
-    // No preload: web pages get no bridge into the app.
-    const view = new WebContentsView({ webPreferences: { sandbox: true } })
-    const entry: Entry = { id: this.nextId++, view, url, pinned: false }
+  open(url = 'about:blank', isPrivate = false): void {
+    // No preload: web pages get no bridge into the app. A partition without "persist:" lives in memory only.
+    if (isPrivate) this.lockPrivateSession()
+    const view = new WebContentsView({ webPreferences: { sandbox: true, ...(isPrivate && { partition: PRIVATE_PARTITION }) } })
+    const entry: Entry = { id: this.nextId++, view, url, pinned: false, private: isPrivate }
     this.entries = [...this.entries, entry]
     this.window.contentView.addChildView(view)
     this.watch(entry, view.webContents)
-    this.onCreate(view.webContents)
+    this.onCreate(view.webContents, isPrivate)
     this.load(entry, url)
     this.activate(entry.id)
   }
@@ -45,10 +51,11 @@ export class Tabs {
     const entry = this.entries.find((e) => e.id === id)
     if (!entry) return
     const index = this.entries.indexOf(entry)
-    if (entry.url !== 'about:blank') this.closed = [...this.closed.slice(-9), entry.url]
+    if (entry.url !== 'about:blank' && !entry.private) this.closed = [...this.closed.slice(-9), entry.url]
     this.entries = this.entries.filter((e) => e !== entry)
     this.window.contentView.removeChildView(entry.view)
     entry.view.webContents.close()
+    if (!this.entries.some((e) => e.private)) void session.fromPartition(PRIVATE_PARTITION).clearStorageData()
     if (this.entries.length === 0) return this.open()
     if (this.activeId === id) this.activate(this.entries[Math.min(index, this.entries.length - 1)]!.id)
     else this.onChange()
@@ -56,7 +63,14 @@ export class Tabs {
 
   duplicate(id: number): void {
     const entry = this.entries.find((e) => e.id === id)
-    if (entry) this.open(entry.url)
+    if (entry) this.open(entry.url, entry.private)
+  }
+
+  mute(id: number): void {
+    const contents = this.entries.find((e) => e.id === id)?.view.webContents
+    if (!contents) return
+    contents.setAudioMuted(!contents.audioMuted)
+    this.onChange()
   }
 
   /** Pinned tabs stay grouped at the start; they are not closed by "close others". */
@@ -122,14 +136,18 @@ export class Tabs {
   }
 
   snapshot(): Tab[] {
-    return this.entries.map(({ id, view, url, pinned, error }) => {
+    return this.entries.map(({ id, view, url, pinned, error, favicon, private: isPrivate }) => {
       const contents = view.webContents
       return {
         id,
         url,
         pinned,
+        private: isPrivate,
+        favicon,
+        audible: contents.isCurrentlyAudible(),
+        muted: contents.audioMuted,
         error,
-        title: url === 'about:blank' ? 'Nueva pestaña' : contents.getTitle() || url,
+        title: url === 'about:blank' ? (isPrivate ? 'Pestaña privada' : 'Nueva pestaña') : contents.getTitle() || url,
         loading: contents.isLoading(),
         canGoBack: contents.navigationHistory.canGoBack(),
         canGoForward: contents.navigationHistory.canGoForward()
@@ -147,7 +165,29 @@ export class Tabs {
     entry.view.webContents.loadURL(url).catch(() => {})
   }
 
-  private update(entry: Entry, patch: Partial<Pick<Entry, 'url' | 'error'>>): void {
+  /** Pages may not set up permissions in the private profile, so it denies all of them. */
+  private lockPrivateSession(): void {
+    session.fromPartition(PRIVATE_PARTITION).setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
+  }
+
+  /** The icon comes from the site itself; it is kept as a small data URL so the UI never loads remote images. */
+  private async loadFavicon(entry: Entry, contents: WebContents, icons: string[]): Promise<void> {
+    const source = icons.find((icon) => /^(https?|data):/.test(icon))
+    if (!source) return
+    try {
+      if (source.startsWith('data:')) return this.update(entry, { favicon: source.length <= MAX_FAVICON_BYTES * 2 ? source : undefined })
+      const response = await contents.session.fetch(source)
+      const type = response.headers.get('content-type')?.split(';')[0] ?? ''
+      const bytes = Buffer.from(await response.arrayBuffer())
+      if (response.ok && type.startsWith('image/') && bytes.length <= MAX_FAVICON_BYTES) {
+        this.update(entry, { favicon: `data:${type};base64,${bytes.toString('base64')}` })
+      }
+    } catch {
+      // A missing icon only means the tab shows none.
+    }
+  }
+
+  private update(entry: Entry, patch: Partial<Pick<Entry, 'url' | 'error' | 'favicon'>>): void {
     Object.assign(entry, patch)
     this.layout()
     this.onChange()
@@ -158,7 +198,13 @@ export class Tabs {
     contents.on('did-start-loading', changed)
     contents.on('did-stop-loading', changed)
     contents.on('page-title-updated', changed)
-    contents.on('did-navigate', (_e, url) => this.update(entry, { url, error: undefined }))
+    contents.on('media-started-playing', changed)
+    contents.on('media-paused', changed)
+    contents.on('page-favicon-updated', (_e, icons) => void this.loadFavicon(entry, contents, icons))
+    contents.on('render-process-gone', (_e, details) => {
+      if (details.reason !== 'clean-exit') this.update(entry, { error: `La pestaña se cerró inesperadamente (${details.reason}). Recárgala para reintentar.` })
+    })
+    contents.on('did-navigate', (_e, url) => this.update(entry, { url, error: undefined, favicon: undefined }))
     contents.on('did-navigate-in-page', (_e, url, isMainFrame) => {
       if (isMainFrame) this.update(entry, { url })
     })
