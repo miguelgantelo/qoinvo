@@ -134,6 +134,9 @@ export interface Services {
   saveAiSettings(settings: Omit<AiSettings, 'hasKey'>, key: string): AiSettings
   askAi(prompt: string): string
 
+  /** Asks for a bookmarks HTML file (Chrome, Firefox, Edge… export it) and merges it. Returns how many were added. */
+  importBookmarks(): number
+  exportBookmarks(): boolean
   saveFile(name: string, content: string, base64: boolean): boolean
   copyText(text: string): void
 }

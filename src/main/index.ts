@@ -1,6 +1,6 @@
 /// <reference types="electron-vite/node" />
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, session, type MenuItemConstructorOptions } from 'electron'
-import { existsSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { MenuAction } from '../shared/ipc'
 import type { Handlers } from '../shared/services'
@@ -20,6 +20,8 @@ import { Inspector } from './inspector'
 import type { InspectRequest } from '../shared/inspect'
 import { openStore } from './store'
 import { Tabs } from './tabs'
+import { pageMenu } from './pageMenu'
+import { exportBookmarks, mergeBookmarks, parseBookmarks } from '../shared/bookmarks'
 
 interface Session {
   urls: string[]
@@ -72,6 +74,7 @@ app.whenReady().then(async () => {
   let found = ''
   const tabs = new Tabs(window, () => publish(), (contents) => {
     logs.monitor(contents)
+    contents.on('context-menu', (_event, params) => pageMenu(contents, params, (url) => tabs.open(url)))
     const visit = () => history.add(contents.getURL(), contents.getTitle())
     contents.on('did-finish-load', visit)
     contents.on('did-navigate-in-page', visit)
@@ -83,6 +86,11 @@ app.whenReady().then(async () => {
   })
   let bookmarks = store.get<Bookmark[]>('bookmarks', [])
   let engine = store.get('engine', 'duckduckgo')
+  // Profiles that already saved an engine skip the first-run picker; so do tests, unless QOINVO_FIRST_RUN forces it.
+  let engineChosen = store.get(
+    'engineChosen',
+    store.get<string | null>('engine', null) !== null || (!!process.env['DEVBROWSER_USER_DATA'] && !process.env['QOINVO_FIRST_RUN'])
+  )
   let customEngine = store.get('customEngine', '')
   tabs.searchTemplate = searchTemplate(engine, customEngine)
   const state = (): State => ({
@@ -92,6 +100,7 @@ app.whenReady().then(async () => {
     home,
     engine,
     customEngine,
+    engineChosen,
     bookmarks,
     downloads: downloads.list(),
     found
@@ -153,7 +162,9 @@ app.whenReady().then(async () => {
         if (id === 'custom' ? !validTemplate(custom) : !ENGINES.some((e) => e.id === id)) return
         engine = id
         customEngine = custom
+        engineChosen = true
         tabs.searchTemplate = searchTemplate(engine, customEngine)
+        store.set('engineChosen', true)
         store.set('engine', engine)
         store.set('customEngine', customEngine)
         return publish()
@@ -175,6 +186,10 @@ app.whenReady().then(async () => {
         downloads.clear()
         return publish()
       case 'clearHistory': return history.clear()
+      case 'clearData':
+        return void Promise.all([session.defaultSession.clearStorageData(), session.defaultSession.clearCache()])
+      case 'reopen': return tabs.reopen()
+      case 'print': return contents?.print()
     }
   }
 
@@ -259,6 +274,25 @@ app.whenReady().then(async () => {
       writeFileSync(filePath, content, base64 ? 'base64' : 'utf8')
       return true
     },
+    importBookmarks: async () => {
+      const { filePaths } = await dialog.showOpenDialog(window, {
+        filters: [{ name: 'Marcadores (HTML)', extensions: ['html', 'htm'] }],
+        properties: ['openFile']
+      })
+      if (!filePaths[0]) return 0
+      const merged = mergeBookmarks(bookmarks, parseBookmarks(readFileSync(filePaths[0], 'utf8')))
+      const added = merged.length - bookmarks.length
+      bookmarks = merged
+      store.set('bookmarks', bookmarks)
+      publish()
+      return added
+    },
+    exportBookmarks: async () => {
+      const { filePath } = await dialog.showSaveDialog(window, { defaultPath: 'marcadores.html' })
+      if (!filePath) return false
+      writeFileSync(filePath, exportBookmarks(bookmarks), 'utf8')
+      return true
+    },
     copyText: (text) => clipboard.writeText(text)
   }
   ipcMain.handle('call', (e, method: string, args: unknown[]) => {
@@ -288,6 +322,9 @@ app.whenReady().then(async () => {
         submenu: [
           item('Nueva pestaña', 'CmdOrCtrl+T', newTab),
           item('Cerrar pestaña', 'CmdOrCtrl+W', () => tabs.close(tabs.activeId)),
+          item('Reabrir pestaña cerrada', 'CmdOrCtrl+Shift+T', () => tabs.reopen()),
+          item('Imprimir', 'CmdOrCtrl+P', () => run({ type: 'print' })),
+          { role: 'togglefullscreen', label: 'Pantalla completa' },
           item('Pestaña siguiente', 'Ctrl+Tab', () => tabs.cycle(1)),
           item('Pestaña anterior', 'Ctrl+Shift+Tab', () => tabs.cycle(-1)),
           item('Ir a la barra de direcciones', 'CmdOrCtrl+L', focusAddress),

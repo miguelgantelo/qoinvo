@@ -6,8 +6,8 @@
       <path d="M300 300 L430 430" stroke="#000" stroke-width="112" stroke-linecap="round"/>
     </mask>
   </defs>
-  <g fill="#5b5bff">
+  <g fill="#407A52">
     <path mask="url(#gap)" fill-rule="evenodd" d="M170 56H310A114 114 0 0 1 424 170V310A114 114 0 0 1 310 424H170A114 114 0 0 1 56 310V170A114 114 0 0 1 170 56ZM196 148H284A48 48 0 0 1 332 196V284A48 48 0 0 1 284 332H196A48 48 0 0 1 148 284V196A48 48 0 0 1 196 148Z"/>
-    <path d="M296 296L436 436" stroke="#5b5bff" stroke-width="64" stroke-linecap="round"/>
+    <path d="M296 296L436 436" stroke="#407A52" stroke-width="64" stroke-linecap="round"/>
   </g>
 </svg>

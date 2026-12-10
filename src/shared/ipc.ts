@@ -22,6 +22,8 @@ export interface State {
   engine: string
   /** URL template (with %s) used when engine is 'custom'. */
   customEngine: string
+  /** False until the user has picked a search engine on first run. */
+  engineChosen: boolean
   bookmarks: Bookmark[]
   downloads: Download[]
   /** Result of the last find in page, e.g. "2/7". */
@@ -49,7 +51,7 @@ export type Command =
   | { type: 'setHome'; input: string }
   | { type: 'setEngine'; id: string; custom: string }
   | { type: 'find'; text: string; forward: boolean; first: boolean }
-  | { type: 'findStop' | 'clearDownloads' | 'clearHistory' }
+  | { type: 'findStop' | 'clearDownloads' | 'clearHistory' | 'clearData' | 'reopen' | 'print' }
   | { type: 'showDownload'; id: number }
 
 export interface Bounds {

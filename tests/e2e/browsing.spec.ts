@@ -80,3 +80,28 @@ test('search engine is selectable, used for searches, and survives a restart', a
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('first run asks for a search engine once and remembers it', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'devbrowser-'))
+  const launch = () => electron.launch({ args: ['.'], env: { ...process.env, DEVBROWSER_USER_DATA: dir, QOINVO_FIRST_RUN: '1' } })
+  let app = await launch()
+  try {
+    await expect.poll(() => app.windows().some(isUI)).toBe(true)
+    let ui = app.windows().find(isUI)!
+    await expect(ui.getByRole('dialog', { name: 'Elige tu buscador' })).toBeVisible()
+    await ui.getByText('Brave').click()
+    await ui.getByRole('button', { name: 'Continuar' }).click()
+    await expect(ui.getByRole('dialog')).toHaveCount(0)
+    await app.close()
+    app = await launch()
+    await expect.poll(() => app.windows().some(isUI)).toBe(true)
+    ui = app.windows().find(isUI)!
+    await expect(ui.getByLabel('Dirección')).toBeVisible()
+    await expect(ui.getByRole('dialog')).toHaveCount(0)
+    await ui.getByRole('button', { name: 'Ajustes' }).click()
+    await expect(ui.getByLabel('Buscador')).toHaveValue('brave')
+  } finally {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

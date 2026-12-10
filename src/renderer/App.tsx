@@ -12,6 +12,7 @@ import { activeDevice, DeviceWorkspace, useWorkspace } from './Devices'
 import { ElementInspector } from './ElementInspector'
 import logo from '../../build/icon.svg'
 import { ENGINES, validTemplate } from '../shared/url'
+import { EngineSetup } from './EngineSetup'
 
 declare global {
   interface Window {
@@ -60,6 +61,7 @@ export function App() {
   const tab = state?.tabs.find((t) => t.id === state.activeId)
   if (!state || !tab || !workspace) return null
   const devices = workspace.mode === 'devices'
+  const setup = !state.engineChosen
   const toggleDevices = () => {
     setSettingsOpen(false)
     change((w) => ({ ...w, mode: devices ? 'browser' : 'devices' }))
@@ -70,6 +72,8 @@ export function App() {
   const commands: PaletteCommand[] = [
     { label: 'Nueva pestaña', run: () => browser.run({ type: 'new' }) },
     { label: 'Cerrar pestaña', run: () => browser.run({ type: 'close', id: tab.id }) },
+    { label: 'Reabrir pestaña cerrada', run: () => browser.run({ type: 'reopen' }) },
+    { label: 'Imprimir la página', run: () => browser.run({ type: 'print' }) },
     { label: 'Recargar', run: () => browser.run({ type: 'reload' }) },
     { label: 'Ir al inicio', run: () => browser.run({ type: 'home' }) },
     { label: 'Buscar en la página', run: () => setFinding(true) },
@@ -137,11 +141,12 @@ export function App() {
       )}
       {finding && !devices && !settingsOpen && <FindBar key={tab.id} found={state.found} onClose={() => setFinding(false)} />}
       <div className="flex min-h-0 flex-1">
-        <Viewport hidden={settingsOpen || devices || palette}>
+        <Viewport hidden={settingsOpen || devices || palette || setup}>
           {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}
+          {setup && !palette && <EngineSetup />}
           {devices && (
             // Stays mounted under settings so the viewports are not reloaded.
-            <div className={settingsOpen || palette ? 'hidden' : 'h-full'}>
+            <div className={settingsOpen || palette || setup ? 'hidden' : 'h-full'}>
               <DeviceWorkspace
                 workspace={workspace}
                 change={change}
@@ -152,8 +157,8 @@ export function App() {
               />
             </div>
           )}
-          {settingsOpen && !palette && <SettingsPanel state={state} />}
-          {!devices && !settingsOpen && !palette && (
+          {settingsOpen && !palette && !setup && <SettingsPanel state={state} />}
+          {!devices && !settingsOpen && !palette && !setup && (
             <Placeholder
               tab={tab}
               actions={[
@@ -201,7 +206,7 @@ function TabStrip({ tabs, activeId }: { tabs: Tab[]; activeId: number }) {
         {tabs.map((tab) => (
           <div
             key={tab.id}
-            className={`flex h-9 w-52 min-w-0 items-center rounded-t-xl pr-1 transition-colors ${tab.id === activeId ? 'bg-surface font-medium shadow-[inset_0_2px_0_var(--accent)]' : 'text-muted hover:bg-surface/60'}`}
+            className={`flex h-9 w-52 min-w-0 items-center rounded-t-xl pr-1 transition-colors ${tab.id === activeId ? 'bg-surface font-medium shadow-[inset_0_2px_0_var(--accent2)]' : 'text-muted hover:bg-surface/60'}`}
             onAuxClick={(e) => e.button === 1 && browser.run({ type: 'close', id: tab.id })}
           >
             <button
@@ -365,7 +370,9 @@ const THEMES: Record<Theme, string> = { system: 'Sistema', light: 'Claro', dark:
 function SettingsPanel({ state }: { state: State }) {
   const [home, setHome] = useState(state.home)
   const [custom, setCustom] = useState(state.customEngine)
-  const [cleared, setCleared] = useState(false)
+  const [note, setNote] = useState('')
+  const importBookmarks = () =>
+    void services.importBookmarks().then((added) => setNote(added ? `${added} marcadores importados` : 'No se importó ningún marcador nuevo'))
   return (
     <div className="mx-auto grid max-w-md gap-6 p-8">
       <h1 className="text-lg font-semibold">Ajustes</h1>
@@ -434,16 +441,34 @@ function SettingsPanel({ state }: { state: State }) {
         </div>
         <p className="text-muted">Guardada: {state.home}</p>
       </form>
-      <button
-        type="button"
-        className="justify-self-start rounded-md border border-line px-3 py-1.5 hover:bg-line"
-        onClick={() => {
-          browser.run({ type: 'clearHistory' })
-          setCleared(true)
-        }}
-      >
-        {cleared ? 'Historial borrado' : 'Borrar historial'}
-      </button>
+      <div className="grid gap-2">
+        <h2 className="font-medium">Datos</h2>
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              ['Borrar historial', () => browser.run({ type: 'clearHistory' }), 'Historial borrado'],
+              ['Borrar cookies y caché', () => browser.run({ type: 'clearData' }), 'Cookies y caché borrados'],
+              ['Importar marcadores…', importBookmarks, ''],
+              ['Exportar marcadores…', () => void services.exportBookmarks().then((saved) => saved && setNote('Marcadores exportados')), '']
+            ] as const
+          ).map(([label, run, done]) => (
+            <button
+              key={label}
+              type="button"
+              className="rounded-md border border-line px-3 py-1.5 hover:bg-line"
+              onClick={() => {
+                run()
+                if (done) setNote(done)
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <p role="status" className="min-h-5 text-muted">
+          {note || 'Importa el archivo HTML que exportan Chrome, Firefox, Edge o Brave.'}
+        </p>
+      </div>
     </div>
   )
 }

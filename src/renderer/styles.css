@@ -11,27 +11,28 @@
   --color-accent2: var(--accent2);
 }
 
-/* Qoinvo: ink-blue surfaces with the violet-to-cyan of the logo as the only loud colour. */
+/*
+ * Qoinvo palette, from the traditional Japanese colour names:
+ * accent = 緑青 Rokushō #407A52 (dark theme: a lighter tint of it), accent2 = 山吹 Yamabuki #FFA400,
+ * used sparingly as the highlight. Greys are green-tinted neutrals derived from 鉄色 Tetsu #2B3733.
+ */
 :root {
   color-scheme: light dark;
-  --chrome: light-dark(#e8ebf7, #0d0f1f);
-  --surface: light-dark(#ffffff, #171a2e);
-  --text: light-dark(#12142a, #eceeff);
-  --muted: light-dark(#585e7c, #9aa0c3);
-  --line: light-dark(#d3d8ee, #2a2e4a);
-  --accent: light-dark(#5340ee, #9b92ff);
-  --accent2: light-dark(#0aa6c9, #3fd0ee);
+  --chrome: light-dark(#e3ebe5, #131b18);
+  --surface: light-dark(#f9fbf8, #1c2723);
+  --text: light-dark(#1f2a25, #e6eee9);
+  --muted: light-dark(#53635a, #9db0a5);
+  --line: light-dark(#c9d6cd, #2d3c36);
+  --accent: light-dark(#407a52, #7fb08f);
+  --accent2: #ffa400;
 }
 
 @utility bg-brand {
-  background-image: linear-gradient(135deg, var(--accent), var(--accent2));
+  background-color: var(--accent);
 }
 
 @utility text-brand {
-  background-image: linear-gradient(135deg, var(--accent), var(--accent2));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--accent);
 }
 
 html,

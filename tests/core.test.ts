@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { ENGINES, externalUrl, searchTemplate, toURL, validTemplate } from '../src/shared/url'
 import { openStore } from '../src/main/store'
+import { exportBookmarks, mergeBookmarks, parseBookmarks } from '../src/shared/bookmarks'
 
 describe('toURL', () => {
   test.each([
@@ -50,5 +51,17 @@ describe('store', () => {
     store.set('session', { urls: ['b'] })
     expect(store.get('session', { urls: [] })).toEqual({ urls: ['b'] })
     store.close()
+  })
+})
+
+describe('bookmarks', () => {
+  const html = '<DL><DT><A HREF="https://a.com/?x=1&amp;y=2">A &amp; B</A><DT><A HREF="javascript:alert(1)">bad</A><DT><A HREF="https://a.com/?x=1&amp;y=2">dup</A></DL>'
+  test('parses http links only, decodes entities, drops duplicates', () => {
+    expect(parseBookmarks(html)).toEqual([{ url: 'https://a.com/?x=1&y=2', title: 'A & B' }])
+  })
+  test('export round-trips and merge skips known urls', () => {
+    const list = [{ url: 'https://a.com/?q=1&r=2', title: 'T "q"' }]
+    expect(parseBookmarks(exportBookmarks(list))).toEqual(list)
+    expect(mergeBookmarks(list, [...list, { url: 'https://b.com/', title: 'b' }])).toHaveLength(2)
   })
 })

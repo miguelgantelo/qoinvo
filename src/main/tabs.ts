@@ -14,6 +14,8 @@ const ABORTED = -3
 /** One sandboxed WebContentsView per tab; only the active one is visible. */
 export class Tabs {
   private entries: Entry[] = []
+  /** URLs of recently closed tabs, newest last, for "reopen closed tab". */
+  private closed: string[] = []
   private bounds: Bounds | null = null
   private nextId = 1
   activeId = 0
@@ -42,12 +44,20 @@ export class Tabs {
     const entry = this.entries.find((e) => e.id === id)
     if (!entry) return
     const index = this.entries.indexOf(entry)
+    if (entry.url !== 'about:blank') this.closed = [...this.closed.slice(-9), entry.url]
     this.entries = this.entries.filter((e) => e !== entry)
     this.window.contentView.removeChildView(entry.view)
     entry.view.webContents.close()
     if (this.entries.length === 0) return this.open()
     if (this.activeId === id) this.activate(this.entries[Math.min(index, this.entries.length - 1)]!.id)
     else this.onChange()
+  }
+
+  reopen(): void {
+    const url = this.closed.at(-1)
+    if (!url) return
+    this.closed = this.closed.slice(0, -1)
+    this.open(url)
   }
 
   activate(id: number): void {
