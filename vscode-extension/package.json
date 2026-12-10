@@ -3,7 +3,7 @@
   "displayName": "Qoinvo",
   "description": "Open your dev server in Qoinvo straight from VS Code.",
   "version": "0.2.0",
-  "publisher": "qoinvo",
+  "publisher": "leoncarpestudios",
   "license": "MIT",
   "engines": {
     "vscode": "^1.85.0"
