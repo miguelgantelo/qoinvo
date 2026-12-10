@@ -86,34 +86,7 @@ export function App() {
   ]
 
   return (
-    <div className="flex h-full">
-      <nav aria-label="Herramientas" className="flex w-14 shrink-0 flex-col items-center gap-1 border-r border-line bg-chrome py-3">
-        <img src={logo} alt="" className="mb-3 size-8" draggable={false} />
-        <IconButton rail label="Inspeccionar elementos" pressed={inspecting} disabled={tab.url === 'about:blank'} onClick={() => toggle('inspect')}>
-          <SquareDashedMousePointer size={19} />
-        </IconButton>
-        <IconButton rail label="Simulador de dispositivos" pressed={devices} onClick={toggleDevices}>
-          <MonitorSmartphone size={19} />
-        </IconButton>
-        <IconButton rail label="Panel de depuración (Ctrl+Shift+J)" pressed={debugging} onClick={() => setDebugging((on) => !on)}>
-          <Bug size={19} />
-        </IconButton>
-        <span className="my-2 h-px w-6 bg-line" />
-        <IconButton rail label="Proyecto" pressed={side === 'project'} onClick={() => toggle('project')}>
-          <FolderCode size={19} />
-        </IconButton>
-        <IconButton rail label="Asistente de IA" pressed={side === 'ai'} onClick={() => toggle('ai')}>
-          <Bot size={19} />
-        </IconButton>
-        <IconButton rail label="Extensiones" pressed={side === 'extensions'} onClick={() => toggle('extensions')}>
-          <Puzzle size={19} />
-        </IconButton>
-        <span className="mt-auto" />
-        <IconButton rail label="Ajustes" pressed={settingsOpen} onClick={() => setSettingsOpen((open) => !open)}>
-          <Settings size={19} />
-        </IconButton>
-      </nav>
-      <div className="flex min-w-0 flex-1 flex-col">
+    <div className="flex h-full flex-col">
       <TabStrip tabs={state.tabs} activeId={state.activeId} />
       <Toolbar tab={tab}>
         <IconButton
@@ -123,6 +96,28 @@ export function App() {
           onClick={() => browser.run({ type: 'bookmark' })}
         >
           <Star size={16} />
+        </IconButton>
+        <span className="mx-1 h-5 w-px bg-line" />
+        <IconButton label="Inspeccionar elementos" pressed={inspecting} disabled={tab.url === 'about:blank'} onClick={() => toggle('inspect')}>
+          <SquareDashedMousePointer size={16} />
+        </IconButton>
+        <IconButton label="Simulador de dispositivos" pressed={devices} onClick={toggleDevices}>
+          <MonitorSmartphone size={16} />
+        </IconButton>
+        <IconButton label="Panel de depuración (Ctrl+Shift+J)" pressed={debugging} onClick={() => setDebugging((on) => !on)}>
+          <Bug size={16} />
+        </IconButton>
+        <IconButton label="Proyecto" pressed={side === 'project'} onClick={() => toggle('project')}>
+          <FolderCode size={16} />
+        </IconButton>
+        <IconButton label="Asistente de IA" pressed={side === 'ai'} onClick={() => toggle('ai')}>
+          <Bot size={16} />
+        </IconButton>
+        <IconButton label="Extensiones" pressed={side === 'extensions'} onClick={() => toggle('extensions')}>
+          <Puzzle size={16} />
+        </IconButton>
+        <IconButton label="Ajustes" pressed={settingsOpen} onClick={() => setSettingsOpen((open) => !open)}>
+          <Settings size={16} />
         </IconButton>
       </Toolbar>
       {state.bookmarks.length > 0 && (
@@ -178,13 +173,11 @@ export function App() {
       </div>
       {debugging && <DebugPanel key={tab.id} url={tab.url} onClose={() => setDebugging(false)} />}
       {state.downloads.length > 0 && <DownloadBar downloads={state.downloads} />}
-      </div>
     </div>
   )
 }
 
-function IconButton(props: { label: string; rail?: boolean; onClick: () => void; disabled?: boolean; pressed?: boolean; children: ReactNode }) {
-  const size = props.rail ? 'relative size-10 rounded-xl aria-pressed:before:absolute aria-pressed:before:-left-2 aria-pressed:before:h-5 aria-pressed:before:w-1 aria-pressed:before:rounded-r aria-pressed:before:bg-brand' : 'h-9 min-w-9 rounded-full'
+function IconButton(props: { label: string; onClick: () => void; disabled?: boolean; pressed?: boolean; children: ReactNode }) {
   return (
     <button
       type="button"
@@ -193,7 +186,7 @@ function IconButton(props: { label: string; rail?: boolean; onClick: () => void;
       aria-pressed={props.pressed}
       disabled={props.disabled}
       onClick={props.onClick}
-      className={`flex shrink-0 items-center justify-center transition-colors hover:bg-line disabled:opacity-35 disabled:hover:bg-transparent aria-pressed:bg-accent/15 aria-pressed:text-accent ${size}`}
+      className={`flex shrink-0 items-center justify-center transition-colors hover:bg-line disabled:opacity-35 disabled:hover:bg-transparent aria-pressed:bg-accent/15 aria-pressed:text-accent h-9 min-w-9 rounded-full`}
     >
       {props.children}
     </button>
@@ -203,6 +196,7 @@ function IconButton(props: { label: string; rail?: boolean; onClick: () => void;
 function TabStrip({ tabs, activeId }: { tabs: Tab[]; activeId: number }) {
   return (
     <div className="flex items-center gap-1.5 px-3 pt-2.5">
+      <img src={logo} alt="" className="mr-1 size-6" draggable={false} />
       <div role="tablist" aria-label="Pestañas del navegador" className="flex min-w-0 gap-1.5">
         {tabs.map((tab) => (
           <div
