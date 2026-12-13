@@ -267,7 +267,7 @@ test('saved passwords never reach the interface, only the clipboard (when the sy
   await ui.getByLabel('Sitio', { exact: true }).fill('Ejemplo.com')
   await ui.getByLabel('Usuario', { exact: true }).fill('ana')
   await ui.getByLabel('Contraseña', { exact: true }).fill('clave-secreta-1')
-  await ui.getByRole('button', { name: 'Guardar', exact: true }).click()
+  await ui.getByRole('group', { name: 'Contraseñas' }).getByRole('button', { name: 'Guardar', exact: true }).click()
   await expect(ui.getByText('ejemplo.com · ana')).toBeVisible()
   expect(await ui.content()).not.toContain('clave-secreta-1')
   expect(JSON.stringify(await ui.evaluate(() => window.browser.call('passwords')))).not.toContain('clave-secreta-1')
