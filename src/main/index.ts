@@ -421,6 +421,18 @@ app.whenReady().then(async () => {
     removeStorage: (kind, key) => devtools.removeStorage(page(), kind, key),
     removeCookie: (name, domain, path) => devtools.removeCookie(page(), name, domain, path),
     clearSiteData: () => devtools.clearSiteData(page()),
+    mocks: () => devtools.mocksOf(tabs.contents),
+    setMocks: (rules) => devtools.setMocks(page(), rules),
+    profiling: () => devtools.profileState(tabs.contents),
+    startProfile: () => devtools.startProfile(page()),
+    stopProfile: () => devtools.stopProfile(page()),
+    saveProfile: async () => {
+      const json = devtools.lastProfileJson()
+      const { filePath } = await dialog.showSaveDialog(window, { defaultPath: 'perfil.cpuprofile' })
+      if (!filePath) return false
+      writeFileSync(filePath, json, 'utf8')
+      return true
+    },
     blocker: () => ({ enabled: blockerOn, blocked }),
     setBlocker: (enabled) => {
       blockerOn = !!enabled

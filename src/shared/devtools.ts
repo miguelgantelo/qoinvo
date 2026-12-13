@@ -262,3 +262,80 @@ export interface StorageDump {
 }
 
 export type StorageKind = 'local' | 'session' | 'cookie'
+
+/** One rule of "Simular respuestas": answer a request with a fixed reply, or cancel it. */
+export interface MockRule {
+  /** URL text to look for; `*` matches anything in between. */
+  pattern: string
+  action: 'mock' | 'block'
+  status: number
+  contentType: string
+  body: string
+  enabled: boolean
+}
+
+export const NEW_MOCK: MockRule = { pattern: '', action: 'mock', status: 200, contentType: 'application/json', body: '{}', enabled: true }
+
+/** Accepts only well-formed rules; anything else from the interface is dropped. */
+export function parseMocks(value: unknown): MockRule[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((raw): MockRule[] => {
+    const r = (raw ?? {}) as Record<string, unknown>
+    if (typeof r['pattern'] !== 'string' || !r['pattern'].trim()) return []
+    const status = Number(r['status'])
+    return [
+      {
+        pattern: r['pattern'].trim(),
+        action: r['action'] === 'block' ? 'block' : 'mock',
+        status: Number.isInteger(status) && status >= 100 && status <= 599 ? status : 200,
+        contentType: typeof r['contentType'] === 'string' && r['contentType'] ? r['contentType'] : 'text/plain',
+        body: typeof r['body'] === 'string' ? r['body'] : '',
+        enabled: r['enabled'] !== false
+      }
+    ]
+  })
+}
+
+export function matchMock(url: string, rules: readonly MockRule[]): MockRule | undefined {
+  return rules.find((rule) => {
+    if (!rule.enabled) return false
+    const source = rule.pattern.split('*').map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')
+    return new RegExp(source).test(url)
+  })
+}
+
+interface ProfileNode {
+  id: number
+  callFrame: { functionName: string; url: string; lineNumber: number }
+  hitCount?: number
+}
+export interface CpuProfile {
+  nodes: ProfileNode[]
+  samples?: number[]
+  timeDeltas?: number[]
+}
+export interface HotFunction {
+  name: string
+  where: string
+  /** Self time in milliseconds. */
+  ms: number
+}
+
+/** Functions ordered by the time spent in themselves (not in what they call). */
+export function topFunctions(profile: CpuProfile, limit = 15): HotFunction[] {
+  const self = new Map<number, number>()
+  const { samples = [], timeDeltas = [] } = profile
+  samples.forEach((id, i) => self.set(id, (self.get(id) ?? 0) + (timeDeltas[i] ?? 0)))
+  const byName = new Map<string, HotFunction>()
+  for (const node of profile.nodes) {
+    const micros = self.get(node.id) ?? 0
+    const { functionName, url, lineNumber } = node.callFrame
+    if (!micros || functionName === '(idle)' || functionName === '(program)') continue
+    const name = functionName || '(anónima)'
+    const where = url ? `${url}:${lineNumber + 1}` : '(interna)'
+    const key = `${name}|${where}`
+    const found = byName.get(key)
+    byName.set(key, { name, where, ms: (found?.ms ?? 0) + micros / 1000 })
+  }
+  return [...byName.values()].sort((a, b) => b.ms - a.ms).slice(0, limit)
+}

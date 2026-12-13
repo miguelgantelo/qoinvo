@@ -1,5 +1,5 @@
 import type { CssEdit } from './source'
-import type { Emulation, StorageDump } from './devtools'
+import type { HotFunction, MockRule, Emulation, StorageDump } from './devtools'
 import type { UpdateInfo } from './update'
 
 export interface Project {
@@ -137,6 +137,13 @@ export interface Services {
   removeStorage(kind: 'local' | 'session', key: string): void
   removeCookie(name: string, domain: string, path: string): void
   clearSiteData(): void
+  mocks(): MockRule[]
+  setMocks(rules: MockRule[]): MockRule[]
+  profiling(): boolean
+  startProfile(): void
+  stopProfile(): HotFunction[]
+  /** Saves the last CPU profile as a .cpuprofile file. False if the save dialog was cancelled. */
+  saveProfile(): boolean
   blocker(): { enabled: boolean; blocked: number }
   setBlocker(enabled: boolean): void
 

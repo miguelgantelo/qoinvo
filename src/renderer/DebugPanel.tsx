@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Accessibility, Camera, ChevronDown, ChevronUp, Database, Gauge, Globe, Paintbrush, Ruler, SlidersHorizontal, Terminal } from 'lucide-react'
+import { Accessibility, Camera, ChevronDown, ChevronUp, Cpu, Database, FlaskConical, Gauge, Globe, Paintbrush, Ruler, SlidersHorizontal, Terminal } from 'lucide-react'
 import { useResize } from './useResize'
-import { EmulationPanel, Repl, Storage } from './DevTools'
+import { CpuProfile, EmulationPanel, Mocks, Repl, Storage } from './DevTools'
 import { toCurl, toFetch } from '../shared/devtools'
 import { errorText, services, type ConsoleEntry, type Issue, type NetworkEntry, type Performance, type WidthReport } from '../shared/services'
 
@@ -9,6 +9,8 @@ const TABS = {
   console: [Terminal, 'Consola', 'Mensajes y errores de la página, los más nuevos abajo.'],
   network: [Globe, 'Red', 'Todas las peticiones de la página. Pulsa una para ver cabeceras y respuesta.'],
   storage: [Database, 'Almacenamiento', 'Cookies, localStorage y sessionStorage de la página. Edita un valor y pulsa Intro.'],
+  mocks: [FlaskConical, 'Simular', 'Responde o cancela peticiones de esta pestaña para probar APIs lentas, rotas o ausentes.'],
+  cpu: [Cpu, 'CPU', 'Graba un perfil de CPU y muestra las funciones que más tiempo gastan.'],
   emulation: [SlidersHorizontal, 'Emular', 'Cambia el navegador, la red, los colores o la visión de esta pestaña.'],
   responsive: [Ruler, 'Adaptable', 'Busca desbordamientos y elementos que se rompen en otros anchos.'],
   accessibility: [Accessibility, 'Accesibilidad', 'Revisa contraste, etiquetas, texto alternativo y más (axe).'],
@@ -87,6 +89,8 @@ export function DebugPanel({ url, onClose }: { url: string; onClose: () => void 
         {tab === 'network' && <Network />}
         {tab === 'storage' && <Storage />}
         {tab === 'emulation' && <EmulationPanel />}
+        {tab === 'mocks' && <Mocks />}
+        {tab === 'cpu' && <CpuProfile />}
         {tab === 'responsive' && <Responsive results={results} add={add} run={run} />}
         {tab === 'accessibility' && (
           <div className="grid gap-1">

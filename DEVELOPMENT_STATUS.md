@@ -172,3 +172,10 @@ Layout: `src/main` (window, tabs, storage), `src/preload` (bridge), `src/rendere
 - Site: real screenshots of Storage, Network and Emulate tabs (generated with capturePage from the real app against a local demo page).
 - Not built (need design work): JS breakpoints, CPU profile, response mocking, tab groups, password manager, sync, profiles.
 - VS Code extension packaged as .vsix and uploaded by the user to the Marketplace (status: verifying at time of writing).
+
+## Completed (2026-12-13, third pass): response mocking and CPU profile
+
+- "Simular" tab: rules (URL text with `*`) that answer a request with a fixed status/body/type, or cancel it. Per tab, through CDP Fetch; applies to that tab only and only while the app runs (rules are not saved).
+- "CPU" tab: Profiler start/stop, slowest functions by self time, save `.cpuprofile` (opens in Chrome DevTools).
+- Tests: 69 unit, 57 e2e.
+- Still not built: JS breakpoints (needs a source viewer), tab groups, password manager and sync (need an encryption/threat design first), profiles.

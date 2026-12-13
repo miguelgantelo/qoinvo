@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { NO_EMULATION, THROTTLE, USER_AGENTS, VISION, isEmulating, type Emulation, type StorageDump, type ThrottleId } from '../shared/devtools'
+import { NEW_MOCK, NO_EMULATION, THROTTLE, USER_AGENTS, VISION, isEmulating, type Emulation, type HotFunction, type MockRule, type StorageDump, type ThrottleId } from '../shared/devtools'
 import { errorText, services } from '../shared/services'
 
 const action = 'rounded-md border border-line px-3 py-1 hover:bg-line disabled:opacity-40'
@@ -240,6 +240,117 @@ export function EmulationPanel() {
         {isEmulating(em) && <span className="text-accent">Hay ajustes activos en esta pestaña.</span>}
         {error && <span className="text-red-600">{error}</span>}
       </div>
+    </div>
+  )
+}
+
+/** Rules that answer or cancel requests of the active tab, to try a page against slow, broken or missing APIs. */
+export function Mocks() {
+  const [rules, setRules] = useState<MockRule[]>([])
+  const [error, setError] = useState('')
+  useEffect(() => {
+    void services.mocks().then(setRules, () => {})
+  }, [])
+
+  const save = (next: MockRule[]) => {
+    setRules(next)
+    // The list on screen is the user's draft; rules without an address are simply not applied yet.
+    services.setMocks(next).then(() => setError(''), (reason) => setError(errorText(reason)))
+  }
+  const edit = (i: number, patch: Partial<MockRule>) => save(rules.map((r, j) => (j === i ? { ...r, ...patch } : r)))
+
+  return (
+    <div className="grid gap-2">
+      <p className="text-muted">
+        Responde a las peticiones de esta pestaña con un valor fijo, o las cancela. El texto admite <code>*</code>. Recarga para verlo en acción.
+      </p>
+      {rules.map((rule, i) => (
+        <div key={i} className="grid gap-1 rounded-md border border-line p-2">
+          <div className="flex flex-wrap items-center gap-1">
+            <input type="checkbox" aria-label={`Activar regla ${i + 1}`} checked={rule.enabled} onChange={(e) => edit(i, { enabled: e.target.checked })} />
+            <input
+              aria-label={`Dirección de la regla ${i + 1}`}
+              placeholder="/api/*/usuarios"
+              defaultValue={rule.pattern}
+              onBlur={(e) => e.target.value !== rule.pattern && edit(i, { pattern: e.target.value })}
+              className={`${field} min-w-48 flex-1 font-mono`}
+            />
+            <select aria-label={`Acción de la regla ${i + 1}`} value={rule.action} onChange={(e) => edit(i, { action: e.target.value as MockRule['action'] })} className={field}>
+              <option value="mock">Responder con…</option>
+              <option value="block">Cancelar</option>
+            </select>
+            <button type="button" aria-label={`Quitar regla ${i + 1}`} className={action} onClick={() => save(rules.filter((_, j) => j !== i))}>✕</button>
+          </div>
+          {rule.action === 'mock' && (
+            <div className="flex flex-wrap gap-1">
+              <input aria-label={`Estado de la regla ${i + 1}`} type="number" defaultValue={rule.status} onBlur={(e) => edit(i, { status: Number(e.target.value) })} className={`${field} w-20`} />
+              <input aria-label={`Tipo de la regla ${i + 1}`} defaultValue={rule.contentType} onBlur={(e) => edit(i, { contentType: e.target.value })} className={`${field} w-48 font-mono`} />
+              <textarea
+                aria-label={`Cuerpo de la regla ${i + 1}`}
+                defaultValue={rule.body}
+                spellCheck={false}
+                rows={2}
+                onBlur={(e) => e.target.value !== rule.body && edit(i, { body: e.target.value })}
+                className="min-w-48 flex-1 rounded-md border border-line bg-chrome px-2 py-1 font-mono text-xs"
+              />
+            </div>
+          )}
+        </div>
+      ))}
+      <div className="flex items-center gap-2">
+        <button type="button" className={action} onClick={() => save([...rules, { ...NEW_MOCK }])}>Añadir regla</button>
+        {error && <span className="text-red-600">{error}</span>}
+      </div>
+    </div>
+  )
+}
+
+/** CPU profile of the active tab: record while you use the page, see the slowest functions, save for DevTools. */
+export function CpuProfile() {
+  const [running, setRunning] = useState(false)
+  const [top, setTop] = useState<HotFunction[] | null>(null)
+  const [note, setNote] = useState('')
+  useEffect(() => {
+    void services.profiling().then(setRunning, () => {})
+  }, [])
+  const fail = (reason: unknown) => setNote(errorText(reason))
+
+  return (
+    <div className="grid gap-2">
+      <p className="text-muted">Graba, usa la página y detén: verás qué funciones gastan más tiempo propio.</p>
+      <div className="flex items-center gap-2">
+        {running ? (
+          <button type="button" className={action} onClick={() => void services.stopProfile().then((rows) => (setTop(rows), setRunning(false), setNote('')), fail)}>
+            Detener grabación
+          </button>
+        ) : (
+          <button type="button" className={action} onClick={() => void services.startProfile().then(() => (setRunning(true), setNote('')), fail)}>
+            Grabar perfil de CPU
+          </button>
+        )}
+        {top && (
+          <button type="button" className={action} onClick={() => void services.saveProfile().then((saved) => saved && setNote('Perfil guardado'), fail)}>
+            Guardar .cpuprofile
+          </button>
+        )}
+        {running && <span className="text-accent">Grabando…</span>}
+        <span role="status" className="text-muted">{note}</span>
+      </div>
+      {top && top.length === 0 && <p className="text-muted">No se registró ninguna función con tiempo propio.</p>}
+      {top && top.length > 0 && (
+        <table aria-label="Funciones más lentas" className="w-full text-left font-mono text-xs">
+          <thead className="text-muted"><tr><th className="pr-4">ms</th><th className="pr-4">Función</th><th>Dónde</th></tr></thead>
+          <tbody>
+            {top.map((row) => (
+              <tr key={`${row.name}|${row.where}`}>
+                <td className="pr-4">{row.ms.toFixed(1)}</td>
+                <td className="pr-4">{row.name}</td>
+                <td className="break-all">{row.where}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </div>
   )
 }

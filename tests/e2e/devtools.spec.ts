@@ -193,3 +193,34 @@ test('reader mode shows a clean view of the article and toggles off', async () =
   await ui.evaluate(() => window.browser.run({ type: 'reader' }))
   await expect.poll(state).toBe('')
 })
+
+test('mock rules answer or cancel requests of the tab', async () => {
+  await tabButton('Simular').click()
+  await debug().getByRole('button', { name: 'Añadir regla' }).click()
+  await debug().getByLabel('Dirección de la regla 1').fill('/api?x=*')
+  await debug().getByLabel('Dirección de la regla 1').blur()
+  await debug().getByLabel('Estado de la regla 1').fill('418')
+  await debug().getByLabel('Estado de la regla 1').blur()
+  await debug().getByLabel('Cuerpo de la regla 1').fill('{"mock":true}')
+  await debug().getByLabel('Cuerpo de la regla 1').blur()
+  const ask = `fetch('/api?x=1').then(async (r) => r.status + ' ' + (await r.text()))`
+  await expect.poll(() => inPage<string>(ask)).toBe('418 {"mock":true}')
+
+  await debug().getByLabel('Acción de la regla 1').selectOption('block')
+  await expect.poll(() => inPage<string>(`fetch('/api?x=1').then(() => 'ok', () => 'blocked')`)).toBe('blocked')
+
+  await debug().getByLabel('Activar regla 1').uncheck()
+  await expect.poll(() => inPage<string>(ask)).toBe('200 {"ok":true}')
+})
+
+test('a CPU profile lists the functions that spent the time', async () => {
+  await tabButton('CPU').click()
+  await debug().getByRole('button', { name: 'Grabar perfil de CPU' }).click()
+  await inPage(`(function spinForProfile() { const end = Date.now() + 300; while (Date.now() < end) Math.sqrt(Math.random()) })()`)
+  await debug().getByRole('button', { name: 'Detener grabación' }).click()
+  await expect(debug().getByRole('table', { name: 'Funciones más lentas' })).toContainText('spinForProfile')
+  const file = join(out, 'perfil.cpuprofile')
+  await answerSaveDialog(file)
+  await debug().getByRole('button', { name: 'Guardar .cpuprofile' }).click()
+  await expect.poll(() => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).nodes?.length ?? 0 : 0)).toBeGreaterThan(0)
+})

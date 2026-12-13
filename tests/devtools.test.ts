@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isBlocked, isEmulating, NO_EMULATION, parseEmulation, toCurl, toFetch, toHar } from '../src/shared/devtools'
+import { isBlocked, isEmulating, matchMock, NEW_MOCK, NO_EMULATION, parseEmulation, parseMocks, toCurl, toFetch, toHar, topFunctions } from '../src/shared/devtools'
 import type { NetworkEntry } from '../src/shared/services'
 
 const entry = (patch: Partial<NetworkEntry> = {}): NetworkEntry => ({
@@ -86,5 +86,36 @@ describe('content blocker', () => {
 
   it('lets a site load its own resources even if it is on the list', () => {
     expect(isBlocked('https://taboola.com/a.js', 'https://taboola.com/', 'script')).toBe(false)
+  })
+})
+
+describe('mock rules', () => {
+  const rule = { ...NEW_MOCK, pattern: '/api/*/users' }
+  it('matches wildcards and ignores disabled rules', () => {
+    expect(matchMock('https://x.dev/api/v1/users?a=1', [rule])).toBe(rule)
+    expect(matchMock('https://x.dev/api/v1/items', [rule])).toBeUndefined()
+    expect(matchMock('https://x.dev/api/v1/users', [{ ...rule, enabled: false }])).toBeUndefined()
+  })
+  it('treats regex characters in the pattern literally', () => {
+    expect(matchMock('https://x.dev/a.b', [{ ...NEW_MOCK, pattern: 'a.b' }])).toBeDefined()
+    expect(matchMock('https://x.dev/axb', [{ ...NEW_MOCK, pattern: 'a.b' }])).toBeUndefined()
+  })
+  it('drops malformed rules and clamps bad status codes', () => {
+    const rules = parseMocks([{ pattern: ' /x ', status: 999, action: 'block' }, { pattern: '' }, 5, null])
+    expect(rules).toEqual([{ pattern: '/x', action: 'block', status: 200, contentType: 'text/plain', body: '', enabled: true }])
+    expect(parseMocks('nope')).toEqual([])
+  })
+})
+
+describe('topFunctions', () => {
+  it('orders by self time and skips idle', () => {
+    const nodes = [
+      { id: 1, callFrame: { functionName: '(idle)', url: '', lineNumber: 0 } },
+      { id: 2, callFrame: { functionName: 'slow', url: 'http://a/app.js', lineNumber: 9 } },
+      { id: 3, callFrame: { functionName: 'fast', url: 'http://a/app.js', lineNumber: 1 } }
+    ]
+    const top = topFunctions({ nodes, samples: [1, 2, 2, 3], timeDeltas: [5000, 3000, 4000, 1000] })
+    expect(top.map((f) => f.name)).toEqual(['slow', 'fast'])
+    expect(top[0]).toEqual({ name: 'slow', where: 'http://a/app.js:10', ms: 7 })
   })
 })

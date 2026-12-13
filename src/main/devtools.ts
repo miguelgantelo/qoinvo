@@ -1,5 +1,5 @@
 import type { WebContents } from 'electron'
-import { NO_EMULATION, parseEmulation, THROTTLE, type CookieRow, type Emulation, type StorageDump } from '../shared/devtools'
+import { matchMock, NO_EMULATION, parseEmulation, parseMocks, THROTTLE, topFunctions, type CookieRow, type CpuProfile, type Emulation, type HotFunction, type MockRule, type StorageDump } from '../shared/devtools'
 
 const applied = new WeakMap<WebContents, Emulation>()
 
@@ -113,4 +113,66 @@ export async function evaluate(contents: WebContents, expression: string): Promi
   }
   if ('value' in result) return typeof result.value === 'string' ? JSON.stringify(result.value) : String(result.value)
   return result.description ?? result.type
+}
+
+const mockRules = new WeakMap<WebContents, MockRule[]>()
+const mockListening = new WeakSet<WebContents>()
+
+export const mocksOf = (contents?: WebContents): MockRule[] => (contents && mockRules.get(contents)) || []
+
+/** Answers or cancels requests of one tab through the debugger's Fetch domain, like DevTools overrides. */
+export async function setMocks(contents: WebContents, value: unknown): Promise<MockRule[]> {
+  const rules = parseMocks(value)
+  const cdp = contents.debugger
+  if (!cdp.isAttached()) cdp.attach()
+  mockRules.set(contents, rules)
+  if (!mockListening.has(contents)) {
+    mockListening.add(contents)
+    cdp.on('message', (_event, method, params: { requestId: string; request: { url: string } }) => {
+      if (method !== 'Fetch.requestPaused') return
+      const rule = matchMock(params.request.url, mockRules.get(contents) ?? [])
+      const send = (command: string, args: object) => void cdp.sendCommand(command, args).catch(() => {})
+      if (!rule) return send('Fetch.continueRequest', { requestId: params.requestId })
+      if (rule.action === 'block') return send('Fetch.failRequest', { requestId: params.requestId, errorReason: 'BlockedByClient' })
+      send('Fetch.fulfillRequest', {
+        requestId: params.requestId,
+        responseCode: rule.status,
+        responseHeaders: [
+          { name: 'Content-Type', value: rule.contentType },
+          { name: 'Access-Control-Allow-Origin', value: '*' }
+        ],
+        body: Buffer.from(rule.body, 'utf8').toString('base64')
+      })
+    })
+  }
+  if (rules.some((r) => r.enabled)) await cdp.sendCommand('Fetch.enable', { patterns: [{ urlPattern: '*' }] })
+  else await cdp.sendCommand('Fetch.disable')
+  return rules
+}
+
+const profiling = new WeakSet<WebContents>()
+let lastProfile: CpuProfile | null = null
+
+export const profileState = (contents?: WebContents): boolean => !!contents && profiling.has(contents)
+
+export async function startProfile(contents: WebContents): Promise<void> {
+  const cdp = contents.debugger
+  if (!cdp.isAttached()) cdp.attach()
+  await cdp.sendCommand('Profiler.enable')
+  await cdp.sendCommand('Profiler.start')
+  profiling.add(contents)
+}
+
+export async function stopProfile(contents: WebContents): Promise<HotFunction[]> {
+  if (!profiling.has(contents)) throw new Error('No hay un perfil en marcha')
+  const { profile } = (await contents.debugger.sendCommand('Profiler.stop')) as { profile: CpuProfile }
+  profiling.delete(contents)
+  lastProfile = profile
+  return topFunctions(profile)
+}
+
+/** The last recorded profile, ready to open in Chrome DevTools (Performance → Load profile). */
+export const lastProfileJson = (): string => {
+  if (!lastProfile) throw new Error('Todavía no hay ningún perfil grabado')
+  return JSON.stringify(lastProfile)
 }
