@@ -189,10 +189,12 @@ Layout: `src/main` (window, tabs, storage), `src/preload` (bridge), `src/rendere
 - Not built: sync between devices (would need a server or user-provided storage and an end-to-end encryption design).
 - Tests: 76 unit, 62 e2e.
 
-## Completed (2026-12-13, fifth pass): ten interface languages
+## Completed (2026-12-13, fifth pass): eleven interface languages
 
-- Español, English, Galego, Português, Français, Deutsch, Italiano, हिन्दी, Русский, العربية. All bundled in the one app; chosen in Settings → Idioma. First run follows the OS language (English if unsupported); the choice is stored.
-- Mechanism: the Spanish text is the key, `tr('texto', {slots})` in `src/shared/i18n.ts`; rows `[es, en, gl, pt, fr, de, it, hi, ru, ar]` in `src/shared/locales/`. A missing translation falls back to Spanish. The main process translates menus, dialogs and errors; the interface remounts on change; Arabic sets `dir="rtl"`.
-- Unit test scans the source for every `tr()` key and checks each row has all ten non-empty texts with matching `{slots}`.
-- Limits: machine-quality translations written without a native review (Galician, Hindi and Arabic most worth a native check); RTL is `dir` only, Tailwind left/right classes are not mirrored so Arabic layout is approximate; page contents and the devtools' own technical terms (cURL, localStorage…) stay as they are; the Spanish diagnostics produced by axe-core itself are in English.
-- Tests: 82 unit, 63 e2e.
+- Español, English, Galego, Português, Français, Deutsch, Italiano, हिन्दी, Русский, العربية, 中文 (Simplified Chinese). All bundled in the one app; chosen in Settings → Idioma. First run follows the OS language (English if unsupported); the choice is stored.
+- Mechanism: the Spanish text is the key, `tr('texto', {slots})` in `src/shared/i18n.ts`; rows `[es, en, gl, pt, fr, de, it, hi, ru, ar]` in `src/shared/locales/`. Chinese is a separate Spanish→Chinese map in `src/shared/locales/zh*.ts` (a test requires every row to have it). A missing translation falls back to Spanish. The main process translates menus, dialogs and errors; the interface remounts on change; Arabic sets `dir="rtl"`.
+- Unit test scans the source for every `tr()` key and checks each row has all ten non-empty texts and a Chinese entry with matching `{slots}`.
+- Limits: machine-quality translations written without a native review (Galician, Hindi, Arabic and Chinese most worth a native check); RTL is `dir` only, Tailwind left/right classes are not mirrored so Arabic layout is approximate; page contents and the devtools' own technical terms (cURL, localStorage…) stay as they are; the Spanish diagnostics produced by axe-core itself are in English.
+- Tests: 83 unit, 63 e2e.
+
+- Website (separate private repo `qoinvo-web`): home page generated in the same eleven languages; blog posts remain Spanish only. `/dl/<os>` redirects to the latest published release asset and `/stats` reports GitHub's per-asset download counts.

@@ -1,4 +1,5 @@
 import { TRANSLATIONS } from './locales'
+import { ZH } from './locales/zh'
 
 export interface Language {
   id: string
@@ -7,7 +8,7 @@ export interface Language {
   rtl?: boolean
 }
 
-/** Order matters: it is the column order of every row in `locales/`. Spanish is the source text. */
+/** The first ten follow the column order of every row in `locales/`; Spanish is the source text. Chinese is a separate map (`locales/zh.ts`). */
 export const LANGUAGES: Language[] = [
   { id: 'es', name: 'Español' },
   { id: 'en', name: 'English' },
@@ -18,7 +19,8 @@ export const LANGUAGES: Language[] = [
   { id: 'it', name: 'Italiano' },
   { id: 'hi', name: 'हिन्दी' },
   { id: 'ru', name: 'Русский' },
-  { id: 'ar', name: 'العربية', rtl: true }
+  { id: 'ar', name: 'العربية', rtl: true },
+  { id: 'zh', name: '中文' }
 ]
 
 export const DEFAULT_LANGUAGE = 'es'
@@ -32,6 +34,7 @@ export const languageFor = (locale: string): string => {
 }
 
 const column = (id: string): Map<string, string> => {
+  if (id === 'zh') return new Map(ZH)
   const index = LANGUAGES.findIndex((l) => l.id === id)
   const map = new Map<string, string>()
   if (index > 0) for (const row of TRANSLATIONS) map.set(row[0], row[index]!)
