@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { NEW_MOCK, NO_EMULATION, THROTTLE, USER_AGENTS, VISION, isEmulating, type Emulation, type HotFunction, type MockRule, type StorageDump, type ThrottleId } from '../shared/devtools'
+import { NEW_MOCK, NO_DEBUG, NO_EMULATION, THROTTLE, USER_AGENTS, VISION, isEmulating, type DebugState, type DebugStep, type Emulation, type HotFunction, type MockRule, type StorageDump, type ThrottleId } from '../shared/devtools'
 import { errorText, services } from '../shared/services'
 
 const action = 'rounded-md border border-line px-3 py-1 hover:bg-line disabled:opacity-40'
@@ -351,6 +351,100 @@ export function CpuProfile() {
           </tbody>
         </table>
       )}
+    </div>
+  )
+}
+
+const STEP_LABELS: [DebugStep, string][] = [
+  ['resume', 'Continuar'],
+  ['over', 'Paso a paso'],
+  ['into', 'Entrar'],
+  ['out', 'Salir']
+]
+
+/** Pause the page on `debugger;`, on errors or at a file and line, look at the call stack and local variables, and step. */
+export function Debugger() {
+  const [state, setState] = useState<DebugState>(NO_DEBUG)
+  const [url, setUrl] = useState('')
+  const [line, setLine] = useState('')
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    const read = () => void services.debuggerState().then(setState, () => {})
+    read()
+    const timer = setInterval(read, 600)
+    return () => clearInterval(timer)
+  }, [])
+  const run = (work: Promise<DebugState>) => void work.then((next) => (setState(next), setError('')), (reason) => setError(errorText(reason)))
+
+  return (
+    <div className="grid gap-3">
+      <p className="text-muted">
+        Se detiene en las instrucciones <code>debugger;</code>, en errores y en los puntos que añadas. Mientras está detenida, la página no responde: pulsa Continuar.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-2">
+          Parar en errores
+          <select
+            aria-label="Parar en errores"
+            value={state.exceptions}
+            onChange={(e) => run(services.setDebugger(e.target.value as DebugState['exceptions']))}
+            className={field}
+          >
+            <option value="none">Nunca</option>
+            <option value="uncaught">Solo los no capturados</option>
+            <option value="all">Todos</option>
+          </select>
+        </label>
+        {!state.enabled && <button type="button" className={action} onClick={() => run(services.setDebugger('none'))}>Activar depurador</button>}
+      </div>
+      <div className="flex flex-wrap items-center gap-1">
+        <input aria-label="Archivo del punto de parada" placeholder="app.js" value={url} onChange={(e) => setUrl(e.target.value)} className={`${field} w-48 font-mono`} />
+        <input aria-label="Línea del punto de parada" placeholder="línea" inputMode="numeric" value={line} onChange={(e) => setLine(e.target.value)} className={`${field} w-20`} />
+        <button
+          type="button"
+          className={action}
+          disabled={!url || !line}
+          onClick={() => run(services.addBreakpoint(url, Number(line)).then((next) => (setUrl(''), setLine(''), next)))}
+        >
+          Añadir punto de parada
+        </button>
+      </div>
+      {state.breakpoints.length > 0 && (
+        <ul aria-label="Puntos de parada" className="grid gap-1 font-mono text-xs">
+          {state.breakpoints.map((b) => (
+            <li key={b.id} className="flex items-center gap-2">
+              <span>{b.url}:{b.line}</span>
+              <button type="button" aria-label={`Quitar punto ${b.url}:${b.line}`} className={action} onClick={() => run(services.removeBreakpoint(b.id))}>✕</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {state.paused ? (
+        <section aria-label="Página detenida" className="grid gap-2 rounded-md border border-accent p-2">
+          <div className="flex flex-wrap items-center gap-1">
+            <strong>Detenida ({state.paused.reason})</strong>
+            {STEP_LABELS.map(([step, label]) => (
+              <button key={step} type="button" className={action} onClick={() => run(services.stepDebugger(step))}>{label}</button>
+            ))}
+          </div>
+          <ol aria-label="Pila de llamadas" className="grid gap-0.5 font-mono text-xs">
+            {state.paused.frames.map((f, i) => (
+              <li key={i}><span className="font-medium">{f.name}</span> <span className="text-muted">{f.where}</span></li>
+            ))}
+          </ol>
+          <table aria-label="Variables locales" className="text-left font-mono text-xs">
+            <tbody>
+              {state.paused.locals.map(([name, value]) => (
+                <tr key={name}><td className="pr-4 font-medium">{name}</td><td className="break-all">{value}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      ) : (
+        state.enabled && <p className="text-muted">En marcha. Esperando una parada…</p>
+      )}
+      {error && <p role="alert" className="text-red-600">{error}</p>}
     </div>
   )
 }

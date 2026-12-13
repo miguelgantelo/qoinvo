@@ -1,5 +1,5 @@
 import { WebContentsView, session, type BrowserWindow, type WebContents } from 'electron'
-import type { Bounds, Tab } from '../shared/ipc'
+import { TAB_GROUPS, type Bounds, type Tab } from '../shared/ipc'
 import { DEFAULT_SEARCH, toURL } from '../shared/url'
 
 interface Entry {
@@ -7,6 +7,7 @@ interface Entry {
   view: WebContentsView
   url: string
   pinned: boolean
+  group?: string
   /** In-memory profile: no history, no saved session, everything dropped with the last private tab. */
   private: boolean
   favicon?: string
@@ -122,6 +123,14 @@ export class Tabs {
     this.onChange()
   }
 
+  /** Puts a tab in a colour group; an unknown or empty name removes it. */
+  group(id: number, group: string): void {
+    const entry = this.entries.find((e) => e.id === id)
+    if (!entry) return
+    entry.group = Object.hasOwn(TAB_GROUPS, group) ? group : undefined
+    this.onChange()
+  }
+
   closeOthers(id: number): void {
     for (const e of this.entries.filter((e) => e.id !== id && !e.pinned)) this.close(e.id)
   }
@@ -176,12 +185,13 @@ export class Tabs {
   }
 
   snapshot(): Tab[] {
-    return this.entries.map(({ id, view, url, pinned, error, favicon, private: isPrivate }) => {
+    return this.entries.map(({ id, view, url, pinned, group, error, favicon, private: isPrivate }) => {
       const contents = view.webContents
       return {
         id,
         url,
         pinned,
+        group,
         private: isPrivate,
         favicon,
         audible: contents.isCurrentlyAudible(),

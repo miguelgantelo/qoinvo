@@ -1,5 +1,5 @@
 import type { CssEdit } from './source'
-import type { HotFunction, MockRule, Emulation, StorageDump } from './devtools'
+import type { DebugState, DebugStep, HotFunction, MockRule, Emulation, StorageDump } from './devtools'
 import type { UpdateInfo } from './update'
 
 export interface Project {
@@ -137,6 +137,20 @@ export interface Services {
   removeStorage(kind: 'local' | 'session', key: string): void
   removeCookie(name: string, domain: string, path: string): void
   clearSiteData(): void
+  /** Saved passwords: the interface sees only site and user name; a password goes straight to the clipboard. */
+  passwords(): { available: boolean; items: { id: string; site: string; username: string }[] }
+  savePassword(site: string, username: string, password: string): { id: string; site: string; username: string }[]
+  copyPassword(id: string): void
+  copyUsername(id: string): void
+  removePassword(id: string): { id: string; site: string; username: string }[]
+  /** Separate browsing profiles (own cookies, history, bookmarks); '' is the default one. */
+  profiles(): { current: string; all: string[] }
+  openProfile(name: string): void
+  debuggerState(): DebugState
+  setDebugger(exceptions: 'none' | 'uncaught' | 'all'): DebugState
+  addBreakpoint(url: string, line: number): DebugState
+  removeBreakpoint(id: string): DebugState
+  stepDebugger(step: DebugStep): DebugState
   mocks(): MockRule[]
   setMocks(rules: MockRule[]): MockRule[]
   profiling(): boolean

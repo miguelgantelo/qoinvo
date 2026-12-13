@@ -339,3 +339,23 @@ export function topFunctions(profile: CpuProfile, limit = 15): HotFunction[] {
   }
   return [...byName.values()].sort((a, b) => b.ms - a.ms).slice(0, limit)
 }
+
+export interface DebugFrame {
+  name: string
+  where: string
+}
+export interface DebugPause {
+  reason: string
+  frames: DebugFrame[]
+  /** Variables of the top frame's local scope, as text. */
+  locals: [string, string][]
+}
+export interface DebugState {
+  enabled: boolean
+  /** When to stop on errors: never, only uncaught ones, or every thrown one. */
+  exceptions: 'none' | 'uncaught' | 'all'
+  breakpoints: { id: string; url: string; line: number }[]
+  paused: DebugPause | null
+}
+export type DebugStep = 'resume' | 'over' | 'into' | 'out'
+export const NO_DEBUG: DebugState = { enabled: false, exceptions: 'none', breakpoints: [], paused: null }

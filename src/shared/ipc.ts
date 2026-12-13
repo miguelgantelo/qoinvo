@@ -4,6 +4,16 @@ import type { Workspace } from './workspace'
 
 export type Theme ='system' | 'light' | 'dark'
 
+/** Tab groups are named by colour; the name is what the user sees in the tab menu. */
+export const TAB_GROUPS: Record<string, { name: string; color: string }> = {
+  rojo: { name: 'Rojo', color: '#dc2626' },
+  naranja: { name: 'Naranja', color: '#ea580c' },
+  verde: { name: 'Verde', color: '#16a34a' },
+  azul: { name: 'Azul', color: '#2563eb' },
+  violeta: { name: 'Violeta', color: '#7c3aed' },
+  gris: { name: 'Gris', color: '#6b7280' }
+}
+
 export interface Tab {
   id: number
   url: string
@@ -12,6 +22,8 @@ export interface Tab {
   canGoBack: boolean
   canGoForward: boolean
   pinned: boolean
+  /** Colour group the tab belongs to (a key of TAB_GROUPS), if any. */
+  group?: string
   /** Private tab: in-memory profile, not in history or the saved session. */
   private: boolean
   /** Small data URL of the site's icon, when it has one. */
@@ -61,6 +73,7 @@ export type Command =
   | { type: 'setColors'; colors: Colors }
   | { type: 'setEngine'; id: string; custom: string }
   | { type: 'find'; text: string; forward: boolean; first: boolean }
+  | { type: 'group'; id: number; group: string }
   | { type: 'findStop' | 'clearDownloads' | 'clearHistory' | 'clearData' | 'reopen' | 'print' | 'pdf' | 'viewSource' | 'savePage' | 'copyUrl' | 'reader' }
   | { type: 'showDownload'; id: number }
   | { type: 'pin' | 'mute' | 'duplicate' | 'closeOthers' | 'closeRight' | 'tabMenu'; id: number }

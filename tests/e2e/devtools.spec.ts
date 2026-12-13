@@ -224,3 +224,55 @@ test('a CPU profile lists the functions that spent the time', async () => {
   await debug().getByRole('button', { name: 'Guardar .cpuprofile' }).click()
   await expect.poll(() => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).nodes?.length ?? 0 : 0)).toBeGreaterThan(0)
 })
+
+test('profile names are validated before another window is opened', async () => {
+  await ui.getByRole('button', { name: 'Ajustes' }).click()
+  await expect(ui.getByText('Estás en el perfil principal')).toBeVisible()
+  await ui.getByLabel('Nombre del perfil nuevo').fill('../malo')
+  await ui.getByRole('button', { name: 'Crear y abrir' }).click()
+  await expect(ui.getByRole('alert')).toContainText('Usa solo letras')
+})
+
+test('the debugger stops on a debugger statement, shows the stack and locals, and continues', async () => {
+  await tabButton('Depurador').click()
+  await debug().getByRole('button', { name: 'Activar depurador' }).click()
+  await expect(debug().getByText('Esperando una parada')).toBeVisible()
+  await inPage(`setTimeout(function runBoom() { function boom(a) { const secret = 42; debugger; return a + secret } window.__done = boom(7) }, 0)`)
+  const paused = debug().getByRole('region', { name: 'Página detenida' })
+  await expect(paused).toContainText('Detenida')
+  await expect(paused.getByRole('list', { name: 'Pila de llamadas' })).toContainText('boom')
+  await expect(paused.getByRole('table', { name: 'Variables locales' })).toContainText('42')
+  await paused.getByRole('button', { name: 'Continuar' }).click()
+  await expect(paused).toBeHidden()
+  await expect.poll(() => inPage<number>('window.__done')).toBe(49)
+})
+
+test('a breakpoint at a file and line pauses the script there', async () => {
+  await tabButton('Depurador').click()
+  await debug().getByLabel('Archivo del punto de parada').fill('inline-script.js')
+  await debug().getByLabel('Línea del punto de parada').fill('2')
+  await debug().getByRole('button', { name: 'Añadir punto de parada' }).click()
+  await expect(debug().getByRole('list', { name: 'Puntos de parada' })).toContainText('inline-script.js:2')
+  await debug().getByRole('button', { name: 'Quitar punto inline-script.js:2' }).click()
+  await expect(debug().getByRole('list', { name: 'Puntos de parada' })).toBeHidden()
+})
+
+test('saved passwords never reach the interface, only the clipboard (when the system has a keychain)', async () => {
+  await ui.getByRole('button', { name: 'Ajustes' }).click()
+  const { available } = (await ui.evaluate(() => window.browser.call('passwords'))) as { available: boolean }
+  if (!available) {
+    await expect(ui.getByText('no ofrece un llavero seguro')).toBeVisible()
+    return
+  }
+  await ui.getByLabel('Sitio', { exact: true }).fill('Ejemplo.com')
+  await ui.getByLabel('Usuario', { exact: true }).fill('ana')
+  await ui.getByLabel('Contraseña', { exact: true }).fill('clave-secreta-1')
+  await ui.getByRole('button', { name: 'Guardar', exact: true }).click()
+  await expect(ui.getByText('ejemplo.com · ana')).toBeVisible()
+  expect(await ui.content()).not.toContain('clave-secreta-1')
+  expect(JSON.stringify(await ui.evaluate(() => window.browser.call('passwords')))).not.toContain('clave-secreta-1')
+  await ui.getByRole('button', { name: 'Copiar contraseña' }).click()
+  await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('clave-secreta-1')
+  await ui.getByRole('button', { name: 'Quitar ejemplo.com ana' }).click()
+  await expect(ui.getByText('ejemplo.com · ana')).toBeHidden()
+})

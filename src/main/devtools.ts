@@ -1,5 +1,5 @@
 import type { WebContents } from 'electron'
-import { matchMock, NO_EMULATION, parseEmulation, parseMocks, THROTTLE, topFunctions, type CookieRow, type CpuProfile, type Emulation, type HotFunction, type MockRule, type StorageDump } from '../shared/devtools'
+import { matchMock, NO_DEBUG, NO_EMULATION, parseEmulation, parseMocks, THROTTLE, topFunctions, type CookieRow, type CpuProfile, type DebugState, type DebugStep, type Emulation, type HotFunction, type MockRule, type StorageDump } from '../shared/devtools'
 
 const applied = new WeakMap<WebContents, Emulation>()
 
@@ -175,4 +175,100 @@ export async function stopProfile(contents: WebContents): Promise<HotFunction[]>
 export const lastProfileJson = (): string => {
   if (!lastProfile) throw new Error('Todavía no hay ningún perfil grabado')
   return JSON.stringify(lastProfile)
+}
+
+interface DebugInternal extends DebugState {
+  listening: boolean
+}
+const debuggers = new WeakMap<WebContents, DebugInternal>()
+const debugOf = (contents: WebContents): DebugInternal => {
+  const found = debuggers.get(contents)
+  if (found) return found
+  const fresh: DebugInternal = { ...NO_DEBUG, breakpoints: [], listening: false }
+  debuggers.set(contents, fresh)
+  return fresh
+}
+
+export const debugState = (contents?: WebContents): DebugState => {
+  if (!contents) return NO_DEBUG
+  const { enabled, exceptions, breakpoints, paused } = debugOf(contents)
+  return { enabled, exceptions, breakpoints, paused }
+}
+
+interface RawFrame {
+  functionName: string
+  url: string
+  location: { lineNumber: number }
+  scopeChain: { type: string; object: { objectId?: string } }[]
+}
+
+const describe = (value: { value?: unknown; description?: string; type?: string }): string =>
+  value.value !== undefined ? JSON.stringify(value.value) : (value.description ?? value.type ?? '')
+
+async function onPaused(contents: WebContents, params: { reason: string; callFrames: RawFrame[] }): Promise<void> {
+  const state = debugOf(contents)
+  const cdp = contents.debugger
+  const top = params.callFrames[0]
+  const local = top?.scopeChain.find((scope) => scope.type === 'local')?.object.objectId
+  let locals: [string, string][] = []
+  if (local) {
+    const { result } = (await cdp.sendCommand('Runtime.getProperties', { objectId: local, ownProperties: true })) as {
+      result: { name: string; value?: { value?: unknown; description?: string; type?: string } }[]
+    }
+    locals = result.filter((p) => p.value).map((p) => [p.name, describe(p.value!).slice(0, 200)])
+  }
+  state.paused = {
+    reason: params.reason,
+    frames: params.callFrames.map((f) => ({ name: f.functionName || '(anónima)', where: `${f.url || '(interna)'}:${f.location.lineNumber + 1}` })),
+    locals
+  }
+}
+
+/** Turns the page debugger on or off and sets when it stops on errors. */
+export async function setDebugger(contents: WebContents, exceptions: unknown): Promise<DebugState> {
+  const state = debugOf(contents)
+  const mode = exceptions === 'uncaught' || exceptions === 'all' ? exceptions : 'none'
+  const cdp = contents.debugger
+  if (!cdp.isAttached()) cdp.attach()
+  if (!state.listening) {
+    state.listening = true
+    cdp.on('message', (_event, method, params) => {
+      if (method === 'Debugger.paused') void onPaused(contents, params).catch(() => {})
+      if (method === 'Debugger.resumed') state.paused = null
+    })
+  }
+  await cdp.sendCommand('Debugger.enable')
+  await cdp.sendCommand('Debugger.setPauseOnExceptions', { state: mode })
+  state.enabled = true
+  state.exceptions = mode
+  return debugState(contents)
+}
+
+export async function addBreakpoint(contents: WebContents, url: string, line: number): Promise<DebugState> {
+  if (!Number.isInteger(line) || line < 1) throw new Error('La línea debe ser un número desde 1')
+  if (!url.trim()) throw new Error('Indica el archivo (basta un trozo de su dirección)')
+  const state = debugOf(contents)
+  if (!state.enabled) await setDebugger(contents, state.exceptions)
+  const { breakpointId } = (await contents.debugger.sendCommand('Debugger.setBreakpointByUrl', {
+    lineNumber: line - 1,
+    urlRegex: url.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  })) as { breakpointId: string }
+  state.breakpoints = [...state.breakpoints, { id: breakpointId, url: url.trim(), line }]
+  return debugState(contents)
+}
+
+export async function removeBreakpoint(contents: WebContents, id: string): Promise<DebugState> {
+  const state = debugOf(contents)
+  await contents.debugger.sendCommand('Debugger.removeBreakpoint', { breakpointId: id })
+  state.breakpoints = state.breakpoints.filter((b) => b.id !== id)
+  return debugState(contents)
+}
+
+const STEPS: Record<DebugStep, string> = { resume: 'Debugger.resume', over: 'Debugger.stepOver', into: 'Debugger.stepInto', out: 'Debugger.stepOut' }
+
+export async function stepDebugger(contents: WebContents, step: unknown): Promise<DebugState> {
+  if (typeof step !== 'string' || !Object.hasOwn(STEPS, step)) throw new Error('Paso desconocido')
+  if (!debugOf(contents).paused) return debugState(contents)
+  await contents.debugger.sendCommand(STEPS[step as DebugStep]!)
+  return debugState(contents)
 }

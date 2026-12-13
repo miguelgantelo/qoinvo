@@ -1,6 +1,7 @@
 /// <reference types="electron-vite/node" />
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, session, type MenuItemConstructorOptions } from 'electron'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { app, BrowserWindow, clipboard, safeStorage, dialog, ipcMain, Menu, nativeTheme, session, type MenuItemConstructorOptions } from 'electron'
+import { spawn } from 'node:child_process'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { MenuAction } from '../shared/ipc'
 import type { Handlers } from '../shared/services'
@@ -8,7 +9,7 @@ import { Ai } from './ai'
 import * as diagnostics from './diagnostics'
 import * as logs from './monitor'
 import { Projects } from './projects'
-import type { Bookmark, Bounds, Command, State, Theme } from '../shared/ipc'
+import { TAB_GROUPS, type Bookmark, type Bounds, type Command, type State, type Theme } from '../shared/ipc'
 import { Extensions } from './extensions'
 import { Downloads, History } from './browsing'
 import icon from '../../build/icon.png?asset'
@@ -23,6 +24,8 @@ import type { InspectRequest } from '../shared/inspect'
 import { openStore } from './store'
 import { Tabs, type TabHistory } from './tabs'
 import { fieldMenu, pageMenu } from './pageMenu'
+import { Vault } from './vault'
+import { cleanProfileName, profileFromArgs } from '../shared/profiles'
 import { READER_SCRIPT } from '../shared/reader'
 import * as devtools from './devtools'
 import { isBlocked, toHar } from '../shared/devtools'
@@ -32,11 +35,15 @@ interface Session {
   urls: string[]
   active: number
   pinned?: boolean[]
+  groups?: (string | null)[]
   history?: (TabHistory | null)[]
 }
 
 // Tests point this at a temp dir so they never touch the real profile.
+const profile = profileFromArgs(process.argv)
+const baseUserData = app.getPath('userData')
 if (process.env['DEVBROWSER_USER_DATA']) app.setPath('userData', process.env['DEVBROWSER_USER_DATA'])
+else if (profile) app.setPath('userData', join(baseUserData, 'profiles', profile))
 else {
   // The app used to be called devbrowser: keep using that profile until it is migrated.
   const legacy = join(app.getPath('appData'), 'devbrowser')
@@ -154,6 +161,16 @@ app.whenReady().then(async () => {
   })
   let bookmarks = store.get<Bookmark[]>('bookmarks', [])
   // Ad and tracker blocking: third-party requests to a short list of ad hosts are cancelled.
+  const vault = new Vault(store, {
+    available: () => safeStorage.isEncryptionAvailable(),
+    encrypt: (text) => safeStorage.encryptString(text).toString('base64'),
+    decrypt: (data) => safeStorage.decryptString(Buffer.from(data, 'base64'))
+  })
+  /** Puts a secret on the clipboard and empties it after 30 s, unless something else was copied since. */
+  const copySecret = (text: string): void => {
+    clipboard.writeText(text)
+    setTimeout(() => void Promise.resolve(clipboard.readText()).then((now) => now === text && clipboard.clear()), 30_000).unref()
+  }
   let blockerOn = store.get('blocker', false)
   let blocked = 0
   const guard = (ses: Electron.Session): void =>
@@ -196,6 +213,7 @@ app.whenReady().then(async () => {
       urls: kept.map((t) => t.url),
       active: Math.max(0, kept.findIndex((t) => t.id === next.activeId)),
       pinned: kept.map((t) => t.pinned),
+      groups: kept.map((t) => t.group ?? null),
       history: tabs.histories()
     } satisfies Session)
     window.webContents.send('state', next)
@@ -288,6 +306,7 @@ app.whenReady().then(async () => {
       case 'mute': return tabs.mute(command.id)
       case 'pin': return tabs.pin(command.id)
       case 'duplicate': return tabs.duplicate(command.id)
+      case 'group': return tabs.group(command.id, String(command.group))
       case 'closeOthers': return tabs.closeOthers(command.id)
       case 'closeRight': return tabs.closeRight(command.id)
       case 'moveTab': return tabs.move(command.id, Number(command.to))
@@ -300,6 +319,19 @@ app.whenReady().then(async () => {
           { label: 'Duplicar pestaña', click: () => run({ type: 'duplicate', id }) },
           { label: pinned ? 'Desfijar pestaña' : 'Fijar pestaña', click: () => run({ type: 'pin', id }) },
           { label: muted ? 'Activar sonido' : 'Silenciar pestaña', click: () => run({ type: 'mute', id }) },
+          {
+            label: 'Grupo',
+            submenu: [
+              ...Object.entries(TAB_GROUPS).map(([key, { name }]) => ({
+                label: name,
+                type: 'radio' as const,
+                checked: info?.group === key,
+                click: () => run({ type: 'group', id, group: key })
+              })),
+              { type: 'separator' as const },
+              { label: 'Sin grupo', click: () => run({ type: 'group', id, group: '' }) }
+            ]
+          },
           { type: 'separator' },
           { label: 'Cerrar pestañas a la derecha', click: () => run({ type: 'closeRight', id }) },
           { label: 'Cerrar las demás', click: () => run({ type: 'closeOthers', id }) },
@@ -421,6 +453,11 @@ app.whenReady().then(async () => {
     removeStorage: (kind, key) => devtools.removeStorage(page(), kind, key),
     removeCookie: (name, domain, path) => devtools.removeCookie(page(), name, domain, path),
     clearSiteData: () => devtools.clearSiteData(page()),
+    debuggerState: () => devtools.debugState(tabs.contents),
+    setDebugger: (exceptions) => devtools.setDebugger(page(), exceptions),
+    addBreakpoint: (url, line) => devtools.addBreakpoint(page(), String(url), Number(line)),
+    removeBreakpoint: (id) => devtools.removeBreakpoint(page(), String(id)),
+    stepDebugger: (step) => devtools.stepDebugger(page(), step),
     mocks: () => devtools.mocksOf(tabs.contents),
     setMocks: (rules) => devtools.setMocks(page(), rules),
     profiling: () => devtools.profileState(tabs.contents),
@@ -432,6 +469,21 @@ app.whenReady().then(async () => {
       if (!filePath) return false
       writeFileSync(filePath, json, 'utf8')
       return true
+    },
+    passwords: () => ({ available: vault.available(), items: vault.list() }),
+    savePassword: (site, username, password) => vault.save(String(site), String(username), String(password)),
+    copyPassword: (id) => copySecret(vault.password(String(id))),
+    copyUsername: (id) => clipboard.writeText(vault.username(String(id))),
+    removePassword: (id) => vault.remove(String(id)),
+    profiles: () => ({
+      current: profile ?? '',
+      all: existsSync(join(baseUserData, 'profiles')) ? readdirSync(join(baseUserData, 'profiles')).filter((n) => cleanProfileName(n) === n) : []
+    }),
+    openProfile: (name) => {
+      const clean = cleanProfileName(String(name))
+      if (!clean) throw new Error('Usa solo letras, números, guiones y guiones bajos (máximo 32)')
+      const args = [...(app.isPackaged ? [] : [app.getAppPath()]), `--profile=${clean}`]
+      spawn(process.execPath, args, { detached: true, stdio: 'ignore' }).unref()
     },
     blocker: () => ({ enabled: blockerOn, blocked }),
     setBlocker: (enabled) => {
@@ -553,6 +605,7 @@ app.whenReady().then(async () => {
   const saved = store.get<Session>('session', { urls: [], active: 0 })
   const urls = saved.urls.length ? saved.urls : [home]
   urls.forEach((url, i) => tabs.open(url, false, saved.history?.[i] ?? undefined))
+  saved.groups?.forEach((group, i) => group && tabs.group(tabs.snapshot()[i]!.id, group))
   saved.pinned?.forEach((pinned, i) => pinned && tabs.pin(tabs.snapshot()[i]!.id))
   const restored = tabs.snapshot()[saved.active]
   if (restored) tabs.activate(restored.id)

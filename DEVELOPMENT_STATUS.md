@@ -179,3 +179,12 @@ Layout: `src/main` (window, tabs, storage), `src/preload` (bridge), `src/rendere
 - "CPU" tab: Profiler start/stop, slowest functions by self time, save `.cpuprofile` (opens in Chrome DevTools).
 - Tests: 69 unit, 57 e2e.
 - Still not built: JS breakpoints (needs a source viewer), tab groups, password manager and sync (need an encryption/threat design first), profiles.
+
+## Completed (2026-12-13, fourth pass): groups, debugger, profiles, passwords
+
+- Tab groups: six colour groups from the tab menu, shown as a coloured edge, saved with the session.
+- Debugger tab: pause on `debugger;`, on uncaught/all errors or at file+line; call stack, local variables, continue/over/into/out. No source viewer: breakpoints are set by file-name fragment and line. While paused the page (and tools that run script in it) do not respond.
+- Profiles: `--profile=name` (or Settings → Perfiles) opens another window with its own data folder under `profiles/`. Names are validated to `[a-z0-9_-]{1,32}`.
+- Passwords: stored encrypted with Electron safeStorage (OS keychain); the interface sees only site and user; copy puts the password on the clipboard and empties it after 30 s. No autofill (deliberate: avoids phishing-style injection). If the system has no keychain nothing is stored. The keychain path is covered by unit tests with a fake cipher; the real safeStorage flow was not exercised here (this Linux machine has no keyring).
+- Not built: sync between devices (would need a server or user-provided storage and an end-to-end encryption design).
+- Tests: 79 unit, 63 e2e.

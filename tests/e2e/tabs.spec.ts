@@ -232,3 +232,32 @@ test('the back/forward list and pinned tabs survive a restart', async () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('tabs can be put in colour groups, which survive a restart', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'devbrowser-'))
+  const launch = () => electron.launch({ args: ['.'], env: { ...process.env, DEVBROWSER_USER_DATA: dir } })
+  let app = await launch()
+  try {
+    await expect.poll(() => app.windows().some(isUI)).toBe(true)
+    let ui = app.windows().find(isUI)!
+    const state = () => ui.evaluate(() => window.browser.getState()) as Promise<State>
+    await ui.evaluate(() => window.browser.run({ type: 'new' }))
+    await expect.poll(async () => (await state()).tabs.length).toBe(2)
+    const [a, b] = (await state()).tabs
+    await ui.evaluate((id) => window.browser.run({ type: 'group', id, group: 'verde' }), a!.id)
+    await ui.evaluate((id) => window.browser.run({ type: 'group', id, group: 'no-existe' }), b!.id)
+    await expect.poll(async () => (await state()).tabs.map((t) => t.group)).toEqual(['verde', undefined])
+    await expect(ui.locator('[data-group="verde"]')).toHaveCount(1)
+
+    await app.close()
+    app = await launch()
+    await expect.poll(() => app.windows().some(isUI)).toBe(true)
+    ui = app.windows().find(isUI)!
+    await expect.poll(async () => (await state()).tabs.map((t) => t.group)).toEqual(['verde', undefined])
+    await ui.evaluate((id) => window.browser.run({ type: 'group', id, group: '' }), a!.id)
+    await expect.poll(async () => (await state()).tabs[0]?.group).toBeUndefined()
+  } finally {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

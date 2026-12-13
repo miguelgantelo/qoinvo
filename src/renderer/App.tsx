@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, Bot, Bug, Code, FolderCode, House, MonitorSmartphone, Plus, Puzzle, RotateCw, Search, Settings, SquareDashedMousePointer, Star, VenetianMask, Volume2, VolumeX, X } from 'lucide-react'
 import { ExtensionsPanel } from './ExtensionsPanel'
-import type { Api, State, Tab, Theme } from '../shared/ipc'
+import { TAB_GROUPS, type Api, type State, type Tab, type Theme } from '../shared/ipc'
 import { COLOR_PRESETS, COLOR_VARIABLES, colorVars, type Colors } from '../shared/colors'
 import { services, type Project } from '../shared/services'
 import { AIPanel, type Selection } from './AIPanel'
@@ -242,6 +242,8 @@ function TabStrip({ tabs, activeId }: { tabs: Tab[]; activeId: number }) {
           <div
             key={tab.id}
             className={`flex h-9 shrink-0 ${tab.pinned ? 'w-24' : 'w-52'} min-w-0 items-center rounded-t-xl pr-1 transition-colors ${tab.id === activeId ? 'bg-surface font-medium shadow-[inset_0_2px_0_var(--accent2)]' : 'text-muted hover:bg-surface/60'}`}
+            data-group={tab.group}
+            style={tab.group && TAB_GROUPS[tab.group] ? { boxShadow: `${tab.id === activeId ? 'inset 0 2px 0 var(--accent2), ' : ''}inset 0 -3px 0 ${TAB_GROUPS[tab.group]!.color}` } : undefined}
             draggable
             onDragStart={(e) => e.dataTransfer.setData('text/tab', String(tab.id))}
             onDragOver={(e) => e.preventDefault()}
@@ -443,6 +445,100 @@ function Placeholder({ tab, actions }: { tab: Tab; actions: StartAction[] }) {
 
 const THEMES: Record<Theme, string> = { system: 'Sistema', light: 'Claro', dark: 'Oscuro' }
 
+/** Passwords kept encrypted by the operating system. No autofill: you copy them, and the clipboard is emptied after 30 s. */
+function Passwords() {
+  const [state, setState] = useState({ available: true, items: [] as { id: string; site: string; username: string }[] })
+  const [site, setSite] = useState('')
+  const [user, setUser] = useState('')
+  const [secret, setSecret] = useState('')
+  const [note, setNote] = useState('')
+  useEffect(() => {
+    void services.passwords().then(setState)
+  }, [])
+  const fail = (reason: unknown) => setNote(reason instanceof Error ? reason.message : String(reason))
+  const input = 'h-8 min-w-0 rounded-md border border-line bg-chrome px-2 select-text'
+  const btn = 'rounded-md border border-line px-3 py-1 hover:bg-line disabled:opacity-40'
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-2 font-medium">Contraseñas</legend>
+      {!state.available ? (
+        <p className="text-muted">Este sistema no ofrece un llavero seguro, así que Qoinvo no guarda contraseñas aquí.</p>
+      ) : (
+        <>
+          <p className="text-muted">Se cifran con el llavero de tu sistema. No se rellenan solas en las páginas: las copias, y el portapapeles se vacía a los 30 segundos.</p>
+          {state.items.map((item) => (
+            <div key={item.id} className="flex flex-wrap items-center gap-2">
+              <span className="min-w-0 flex-1 truncate">{item.site} · {item.username}</span>
+              <button type="button" className={btn} onClick={() => void services.copyUsername(item.id).then(() => setNote('Usuario copiado'), fail)}>Copiar usuario</button>
+              <button type="button" className={btn} onClick={() => void services.copyPassword(item.id).then(() => setNote('Contraseña copiada; se borra en 30 s'), fail)}>Copiar contraseña</button>
+              <button type="button" aria-label={`Quitar ${item.site} ${item.username}`} className={btn} onClick={() => void services.removePassword(item.id).then((items) => setState({ ...state, items }), fail)}>✕</button>
+            </div>
+          ))}
+          <div className="flex flex-wrap gap-2">
+            <input aria-label="Sitio" placeholder="sitio.com" value={site} onChange={(e) => setSite(e.target.value)} className={`${input} w-40`} />
+            <input aria-label="Usuario" placeholder="usuario" value={user} onChange={(e) => setUser(e.target.value)} className={`${input} w-40`} />
+            <input aria-label="Contraseña" type="password" autoComplete="off" placeholder="contraseña" value={secret} onChange={(e) => setSecret(e.target.value)} className={`${input} w-40`} />
+            <button
+              type="button"
+              className={btn}
+              disabled={!site || !user || !secret}
+              onClick={() => void services.savePassword(site, user, secret).then((items) => (setState({ ...state, items }), setSite(''), setUser(''), setSecret(''), setNote('Guardada')), fail)}
+            >
+              Guardar
+            </button>
+          </div>
+        </>
+      )}
+      <p role="status" className="text-muted">{note}</p>
+    </fieldset>
+  )
+}
+
+/** Separate profiles: each opens its own window with its own cookies, history and bookmarks. */
+function Profiles() {
+  const [info, setInfo] = useState({ current: '', all: [] as string[] })
+  const [name, setName] = useState('')
+  const [error, setError] = useState('')
+  useEffect(() => {
+    void services.profiles().then(setInfo)
+  }, [])
+  const open = (target: string) =>
+    void services.openProfile(target).then(
+      () => (setError(''), setName(''), services.profiles().then(setInfo)),
+      (reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason))
+    )
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-2 font-medium">Perfiles</legend>
+      <p className="text-muted">
+        {info.current ? `Estás en el perfil «${info.current}».` : 'Estás en el perfil principal.'} Cada perfil guarda aparte sus cookies, historial y marcadores, y se abre en otra ventana.
+      </p>
+      {info.all.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {info.all.map((p) => (
+            <button key={p} type="button" className="rounded-md border border-line px-3 py-1 hover:bg-line" onClick={() => open(p)}>
+              Abrir «{p}»
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="flex gap-2">
+        <input
+          aria-label="Nombre del perfil nuevo"
+          placeholder="trabajo, cliente-a…"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className="h-8 min-w-0 flex-1 rounded-md border border-line bg-chrome px-2 select-text"
+        />
+        <button type="button" disabled={!name.trim()} className="rounded-md border border-line px-3 hover:bg-line disabled:opacity-40" onClick={() => open(name)}>
+          Crear y abrir
+        </button>
+      </div>
+      {error && <p role="alert" className="text-red-600">{error}</p>}
+    </fieldset>
+  )
+}
+
 /** Ad and tracker blocking: off by default, one switch, and it says how much it has stopped. */
 function Blocker() {
   const [info, setInfo] = useState({ enabled: false, blocked: 0 })
@@ -542,6 +638,8 @@ function SettingsPanel({ state }: { state: State }) {
         </div>
         <p className="text-muted">El color principal tiñe también los fondos. Elige uno con buen contraste con el texto.</p>
       </fieldset>
+      <Passwords />
+      <Profiles />
       <Blocker />
       <AISettingsForm />
       <div className="grid gap-2">
