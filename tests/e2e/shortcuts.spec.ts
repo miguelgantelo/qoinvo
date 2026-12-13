@@ -10,6 +10,9 @@ import type { State } from '../../src/shared/ipc'
 const mod = process.platform === 'darwin' ? 'meta' : 'control'
 const isUI = (page: { url(): string }) => page.url().endsWith('renderer/index.html')
 
+// macOS handles menu accelerators in the native menu bar, which synthetic input events never reach.
+test.skip(process.platform === 'darwin', 'native macOS menu cannot be driven by sendInputEvent')
+
 test('keyboard shortcuts reach the application menu', async () => {
   const server = createServer((_req, res) => {
     res.setHeader('content-type', 'text/html')

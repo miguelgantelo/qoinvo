@@ -148,7 +148,7 @@ test('project panel runs a command, shows git changes and commits', async () => 
 
 test('debug panel records console and network and runs the diagnostics', async () => {
   await ui.getByRole('button', { name: /Panel de depuración/ }).click()
-  await expect(debug().locator('[data-level="warning"]')).toContainText('fixture warning')
+  await expect(debug().locator('[data-level="warning"]', { hasText: 'fixture warning' })).toContainText('fixture warning')
   await expect(debug()).toContainText('fixture boom')
 
   await debug().getByRole('button', { name: 'Red', exact: true }).click()
