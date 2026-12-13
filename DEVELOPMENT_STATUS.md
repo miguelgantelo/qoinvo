@@ -187,4 +187,4 @@ Layout: `src/main` (window, tabs, storage), `src/preload` (bridge), `src/rendere
 - Profiles: `--profile=name` (or Settings → Perfiles) opens another window with its own data folder under `profiles/`. Names are validated to `[a-z0-9_-]{1,32}`.
 - Passwords: stored encrypted with Electron safeStorage (OS keychain); the interface sees only site and user; copy puts the password on the clipboard and empties it after 30 s. No autofill (deliberate: avoids phishing-style injection). If the system has no keychain nothing is stored. The keychain path is covered by unit tests with a fake cipher; the real safeStorage flow was not exercised here (this Linux machine has no keyring).
 - Not built: sync between devices (would need a server or user-provided storage and an end-to-end encryption design).
-- Tests: 79 unit, 63 e2e.
+- Tests: 76 unit, 62 e2e.
