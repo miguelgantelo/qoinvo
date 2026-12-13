@@ -23,6 +23,8 @@ import type { InspectRequest } from '../shared/inspect'
 import { openStore } from './store'
 import { Tabs, type TabHistory } from './tabs'
 import { fieldMenu, pageMenu } from './pageMenu'
+import * as devtools from './devtools'
+import { isBlocked, toHar } from '../shared/devtools'
 import { exportBookmarks, mergeBookmarks, parseBookmarks } from '../shared/bookmarks'
 
 interface Session {
@@ -39,6 +41,9 @@ else {
   const legacy = join(app.getPath('appData'), 'devbrowser')
   if (!existsSync(app.getPath('userData')) && existsSync(legacy)) app.setPath('userData', legacy)
 }
+
+// Tabs never get Node, so Electron's "insecure CSP" console warning is noise in the debug panel.
+process.env['ELECTRON_DISABLE_SECURITY_WARNINGS'] = 'true'
 
 // One window: a second launch (VS Code, a shortcut) hands its URL to the running one.
 // Search engines treat "qoinvo/x Electron/x" as a bot and serve a challenge that reloads by itself.
@@ -147,6 +152,17 @@ app.whenReady().then(async () => {
     })
   })
   let bookmarks = store.get<Bookmark[]>('bookmarks', [])
+  // Ad and tracker blocking: third-party requests to a short list of ad hosts are cancelled.
+  let blockerOn = store.get('blocker', false)
+  let blocked = 0
+  const guard = (ses: Electron.Session): void =>
+    ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
+      const cancel = blockerOn && isBlocked(details.url, details.webContents?.getURL() ?? details.referrer, details.resourceType)
+      if (cancel) blocked++
+      callback({ cancel })
+    })
+  guard(session.defaultSession)
+  app.on('session-created', guard)
   let engine = store.get('engine', 'duckduckgo')
   // Profiles that already saved an engine skip the first-run picker; so do tests, unless QOINVO_FIRST_RUN forces it.
   let engineChosen = store.get(
@@ -293,6 +309,19 @@ app.whenReady().then(async () => {
         return void Promise.all([session.defaultSession.clearStorageData(), session.defaultSession.clearCache()])
       case 'reopen': return tabs.reopen()
       case 'print': return contents?.print()
+      case 'pdf': {
+        if (!contents || contents.getURL() === 'about:blank') return
+        void contents.printToPDF({ printBackground: true }).then(async (pdf) => {
+          const { filePath } = await dialog.showSaveDialog(window, { defaultPath: 'pagina.pdf' })
+          if (filePath) writeFileSync(filePath, pdf)
+        })
+        return
+      }
+      case 'copyUrl': {
+        const url = contents?.getURL()
+        if (url && url !== 'about:blank') clipboard.writeText(url)
+        return
+      }
       case 'viewSource': {
         const url = contents?.getURL() ?? ''
         if (/^(https?|file):/.test(url)) tabs.open(`view-source:${url}`)
@@ -373,6 +402,25 @@ app.whenReady().then(async () => {
     networkEntries: () => logs.networkEntries(tabs.contents),
     clearNetwork: () => logs.clear(tabs.contents, 'network'),
     responseBody: (id) => logs.responseBody(tabs.contents, id),
+    exportHar: async () => {
+      const { filePath } = await dialog.showSaveDialog(window, { defaultPath: 'red.har' })
+      if (!filePath) return false
+      writeFileSync(filePath, toHar(logs.networkEntries(tabs.contents), app.getVersion()), 'utf8')
+      return true
+    },
+    evaluate: (expression) => devtools.evaluate(page(), expression),
+    emulation: () => devtools.emulationOf(tabs.contents),
+    setEmulation: (emulation) => devtools.emulate(page(), emulation),
+    storage: () => devtools.storageOf(page()),
+    setStorage: (kind, key, value) => devtools.setStorage(page(), kind, key, value),
+    removeStorage: (kind, key) => devtools.removeStorage(page(), kind, key),
+    removeCookie: (name, domain, path) => devtools.removeCookie(page(), name, domain, path),
+    clearSiteData: () => devtools.clearSiteData(page()),
+    blocker: () => ({ enabled: blockerOn, blocked }),
+    setBlocker: (enabled) => {
+      blockerOn = !!enabled
+      store.set('blocker', blockerOn)
+    },
     responsiveCheck: () => diagnostics.responsiveCheck(page()),
     widthSweep: (widths) => diagnostics.widthSweep(page(), widths),
     accessibilityCheck: () => diagnostics.accessibilityCheck(page()),
@@ -456,6 +504,8 @@ app.whenReady().then(async () => {
           item('Añadir a marcadores', 'CmdOrCtrl+D', () => run({ type: 'bookmark' })),
           item('Borrar datos de navegación', 'CmdOrCtrl+Shift+Delete', () => run({ type: 'clearData' })),
           item('Imprimir', 'CmdOrCtrl+P', () => run({ type: 'print' })),
+          item('Guardar como PDF…', 'CmdOrCtrl+Shift+P', () => run({ type: 'pdf' })),
+          item('Copiar dirección de la página', 'CmdOrCtrl+Shift+L', () => run({ type: 'copyUrl' })),
           item('Guardar página como…', 'CmdOrCtrl+S', () => run({ type: 'savePage' })),
           item('Ver código fuente', 'CmdOrCtrl+U', () => run({ type: 'viewSource' })),
           { role: 'togglefullscreen', label: 'Pantalla completa' },

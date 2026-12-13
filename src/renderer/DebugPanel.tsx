@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Accessibility, Camera, ChevronDown, ChevronUp, Gauge, Globe, Paintbrush, Ruler, Terminal } from 'lucide-react'
+import { Accessibility, Camera, ChevronDown, ChevronUp, Database, Gauge, Globe, Paintbrush, Ruler, SlidersHorizontal, Terminal } from 'lucide-react'
 import { useResize } from './useResize'
+import { EmulationPanel, Repl, Storage } from './DevTools'
+import { toCurl, toFetch } from '../shared/devtools'
 import { errorText, services, type ConsoleEntry, type Issue, type NetworkEntry, type Performance, type WidthReport } from '../shared/services'
 
 const TABS = {
   console: [Terminal, 'Consola', 'Mensajes y errores de la página, los más nuevos abajo.'],
   network: [Globe, 'Red', 'Todas las peticiones de la página. Pulsa una para ver cabeceras y respuesta.'],
+  storage: [Database, 'Almacenamiento', 'Cookies, localStorage y sessionStorage de la página. Edita un valor y pulsa Intro.'],
+  emulation: [SlidersHorizontal, 'Emular', 'Cambia el navegador, la red, los colores o la visión de esta pestaña.'],
   responsive: [Ruler, 'Adaptable', 'Busca desbordamientos y elementos que se rompen en otros anchos.'],
   accessibility: [Accessibility, 'Accesibilidad', 'Revisa contraste, etiquetas, texto alternativo y más (axe).'],
   performance: [Gauge, 'Velocidad', 'Cuánto tardó en cargar la página y qué archivos son más lentos.'],
@@ -81,6 +85,8 @@ export function DebugPanel({ url, onClose }: { url: string; onClose: () => void 
         <p className="mb-2 text-muted">{TABS[tab][2]}</p>
         {tab === 'console' && <Console />}
         {tab === 'network' && <Network />}
+        {tab === 'storage' && <Storage />}
+        {tab === 'emulation' && <EmulationPanel />}
         {tab === 'responsive' && <Responsive results={results} add={add} run={run} />}
         {tab === 'accessibility' && (
           <div className="grid gap-1">
@@ -115,7 +121,7 @@ function usePoll<T>(read: () => Promise<T[]>): [T[], () => void] {
   return [list, refresh]
 }
 
-const LEVEL = { error: 'bg-red-500/10 text-red-600', warning: 'bg-amber-500/10 text-amber-600', info: '', log: '', debug: 'text-muted' }
+const LEVEL = { error: 'bg-red-500/10 text-red-600', warning: 'bg-amber-500/10 text-amber-800 dark:text-amber-300', info: '', log: '', debug: 'text-muted' }
 const MARK = { error: '⛔', warning: '⚠️', info: 'ℹ️', log: '›', debug: '·' }
 
 function Console() {
@@ -140,6 +146,7 @@ function Console() {
           <span className="max-w-64 shrink-0 truncate text-muted" title={e.source}>{e.source.split('/').pop()}</span>
         </div>
       ))}
+      <Repl />
     </div>
   )
 }
@@ -149,15 +156,21 @@ const COLUMNS = 'grid grid-cols-[3.5rem_3.5rem_1fr_5rem_4.5rem_4.5rem] gap-2 px-
 function Network() {
   const [entries, refresh] = usePoll<NetworkEntry>(() => services.networkEntries())
   const [filter, setFilter] = useState('')
+  const [kind, setKind] = useState('all')
   const [selected, setSelected] = useState('')
   const [body, setBody] = useState('')
+  const [note, setNote] = useState('')
   const entry = entries.find((e) => e.id === selected)
   const pick = (id: string) => {
     setSelected(id)
     setBody('')
     void services.responseBody(id).then(setBody)
   }
-  const shown = entries.filter((e) => `${e.method} ${e.url} ${e.type} ${e.status}`.toLowerCase().includes(filter.toLowerCase()))
+  const matches = (e: NetworkEntry) =>
+    kind === 'all' ||
+    (kind === 'errors' ? !!e.failed || e.status >= 400 : kind === 'fetch' ? ['XHR', 'Fetch'].includes(e.type) : e.type.toLowerCase() === kind)
+  const shown = entries.filter((e) => matches(e) && `${e.method} ${e.url} ${e.type} ${e.status}`.toLowerCase().includes(filter.toLowerCase()))
+  const copy = (text: string, what: string) => void services.copyText(text).then(() => setNote(`${what} copiado`))
   const headers = (h: Record<string, string>) => Object.entries(h).map(([k, v]) => `${k}: ${v}`).join('\n')
 
   return (
@@ -165,7 +178,12 @@ function Network() {
       <div className="grid min-w-0 flex-1 content-start gap-1">
         <div className="flex gap-1">
           <input aria-label="Filtrar peticiones" placeholder="Filtrar" value={filter} onChange={(e) => setFilter(e.target.value)} className={field} />
+          <select aria-label="Tipo de petición" value={kind} onChange={(e) => setKind(e.target.value)} className={field}>
+            {[['all', 'todas'], ['errors', 'con error'], ['fetch', 'XHR/fetch'], ['document', 'documentos'], ['script', 'scripts'], ['stylesheet', 'estilos'], ['image', 'imágenes']].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
           <button type="button" className={action} onClick={() => void services.clearNetwork().then(refresh)}>Limpiar</button>
+          <button type="button" className={action} onClick={() => void services.exportHar().then((saved) => saved && setNote('HAR guardado'))}>Exportar HAR…</button>
+          <span role="status" className="self-center text-muted">{note}</span>
         </div>
         <div aria-hidden className={`${COLUMNS} font-medium text-muted`}>
           <span>Método</span><span>Estado</span><span>Dirección</span><span>Tipo</span><span>Tiempo</span><span>Tamaño</span>
@@ -183,9 +201,16 @@ function Network() {
         ))}
       </div>
       {entry && (
-        <pre aria-label="Detalles de la petición" className="w-2/5 shrink-0 overflow-auto border-l border-line pl-2 font-mono break-all whitespace-pre-wrap">
+        <div className="flex w-2/5 shrink-0 flex-col gap-1 border-l border-line pl-2">
+        <div className="flex gap-1">
+          <button type="button" className={action} onClick={() => copy(toCurl(entry), 'cURL')}>Copiar como cURL</button>
+          <button type="button" className={action} onClick={() => copy(toFetch(entry), 'fetch')}>Copiar como fetch</button>
+          <button type="button" className={action} onClick={() => copy(entry.url, 'Enlace')}>Copiar URL</button>
+        </div>
+        <pre aria-label="Detalles de la petición" className="overflow-auto font-mono break-all whitespace-pre-wrap">
           {`${entry.method} ${entry.url}\n${entry.failed}\n\n— Cabeceras de la petición\n${headers(entry.requestHeaders)}\n${entry.postData && `\n— Datos enviados\n${entry.postData}\n`}\n— Cabeceras de la respuesta\n${headers(entry.responseHeaders)}\n\n— Cuerpo\n${body}`}
         </pre>
+        </div>
       )}
     </div>
   )
@@ -198,7 +223,7 @@ function Issues({ list }: { list?: Issue[] }) {
     <ul>
       {list.map((issue, i) => (
         <li key={i} className="flex gap-2 border-b border-line">
-          <span className={issue.severity === 'error' ? 'text-red-500' : 'text-amber-500'}>{issue.kind}</span>
+          <span className={issue.severity === 'error' ? 'text-red-500' : 'text-amber-700 dark:text-amber-300'}>{issue.kind}</span>
           <code className="max-w-80 truncate" title={issue.selector}>{issue.selector}</code>
           <span>{issue.message}</span>
         </li>
@@ -247,7 +272,7 @@ function Timing({ data, measure }: { data?: Performance; measure: () => void }) 
               </div>
             ))}
           </dl>
-          {data.warnings.map((w) => <p key={w} className="text-amber-500">{w}</p>)}
+          {data.warnings.map((w) => <p key={w} className="text-amber-700 dark:text-amber-300">{w}</p>)}
           <strong>Recursos más lentos</strong>
           {data.resources.map((r, i) => (
             <div key={i} className="grid grid-cols-[4rem_5rem_1fr] gap-2 font-mono">

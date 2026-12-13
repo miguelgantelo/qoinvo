@@ -51,9 +51,16 @@ export class Projects {
   /** Resolves a path and refuses anything outside the open project, symlinks included. */
   private inside(file: string): string {
     if (!this.root) throw new Error('No hay ningún proyecto abierto')
-    const full = realpathSync(resolve(this.root, file))
+    const outside = (path: string): boolean => {
+      const rel = relative(this.root!, path)
+      return rel.startsWith('..') || isAbsolute(rel)
+    }
+    // Checked before touching the disk: a path outside the project must not even be looked up.
+    const wanted = resolve(this.root, file)
+    if (outside(wanted)) throw new Error('El archivo está fuera del proyecto')
+    const full = realpathSync(wanted)
+    if (outside(full)) throw new Error('El archivo está fuera del proyecto')
     const rel = relative(this.root, full)
-    if (rel.startsWith('..') || isAbsolute(rel)) throw new Error('El archivo está fuera del proyecto')
     // Writing there could plant hooks that git later executes.
     if (rel.split(sep).includes('.git')) throw new Error('Se rechaza tocar los archivos internos de git')
     if (SECRET.test(basename(full))) throw new Error('Se rechaza abrir un archivo que puede contener secretos')

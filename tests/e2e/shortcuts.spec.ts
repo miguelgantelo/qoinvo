@@ -6,6 +6,8 @@ import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import type { State } from '../../src/shared/ipc'
 
+// Menu accelerators say CmdOrCtrl: Command on a Mac, Control elsewhere.
+const mod = process.platform === 'darwin' ? 'meta' : 'control'
 const isUI = (page: { url(): string }) => page.url().endsWith('renderer/index.html')
 
 test('keyboard shortcuts reach the application menu', async () => {
@@ -23,7 +25,7 @@ test('keyboard shortcuts reach the application menu', async () => {
     await ui.setViewportSize({ width: 1300, height: 800 })
     const state = () => ui.evaluate(() => window.browser.getState()) as Promise<State>
     // Sent from the main process as real input to the window, so the menu accelerator table decides.
-    const press = (keyCode: string, modifiers: ('control' | 'shift' | 'alt')[]) =>
+    const press = (keyCode: string, modifiers: ('control' | 'meta' | 'shift' | 'alt')[]) =>
       app.evaluate(
         ({ BrowserWindow }, [code, mods]) => {
           const contents = BrowserWindow.getAllWindows()[0]!.webContents
@@ -37,28 +39,28 @@ test('keyboard shortcuts reach the application menu', async () => {
     await ui.getByLabel('Dirección').press('Enter')
     await expect(ui.getByRole('tab', { name: 'Atajos' })).toBeVisible()
 
-    await press('T', ['control'])
+    await press('T', [mod])
     await expect.poll(async () => (await state()).tabs.length).toBe(2)
-    await press('W', ['control'])
+    await press('W', [mod])
     await expect.poll(async () => (await state()).tabs.length).toBe(1)
-    await press('N', ['control', 'shift'])
+    await press('N', [mod, 'shift'])
     await expect.poll(async () => (await state()).tabs.some((t) => t.private)).toBe(true)
-    await press('W', ['control'])
+    await press('W', [mod])
     await expect.poll(async () => (await state()).tabs.some((t) => t.private)).toBe(false)
-    await press('U', ['control'])
+    await press('U', [mod])
     await expect.poll(async () => (await state()).tabs.some((t) => t.url.startsWith('view-source:'))).toBe(true)
-    await press('J', ['control', 'shift'])
+    await press('J', [mod, 'shift'])
     await expect(ui.getByRole('region', { name: 'Panel de depuración' })).toBeVisible()
-    await press('L', ['control'])
+    await press('L', [mod])
     await expect(ui.getByLabel('Dirección')).toBeFocused()
 
     // With the web page itself focused the menu must still win.
     const before = (await state()).tabs.length
-    await app.evaluate(({ webContents }) => {
+    await app.evaluate(({ webContents }, modifier) => {
       const page = webContents.getAllWebContents().find((w) => w.getType() === 'window' && w.getURL().startsWith('http'))!
       page.focus()
-      for (const type of ['keyDown', 'keyUp'] as const) page.sendInputEvent({ type, keyCode: 'T', modifiers: ['control'] })
-    })
+      for (const type of ['keyDown', 'keyUp'] as const) page.sendInputEvent({ type, keyCode: 'T', modifiers: [modifier as 'control'] })
+    }, mod)
     await expect.poll(async () => (await state()).tabs.length).toBe(before + 1)
   } finally {
     await app.close()

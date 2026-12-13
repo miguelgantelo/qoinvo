@@ -1,4 +1,5 @@
 import type { CssEdit } from './source'
+import type { Emulation, StorageDump } from './devtools'
 import type { UpdateInfo } from './update'
 
 export interface Project {
@@ -124,6 +125,20 @@ export interface Services {
   networkEntries(): NetworkEntry[]
   clearNetwork(): void
   responseBody(id: string): string
+  /** Saves the tab's requests as a HAR file. False if the save dialog was cancelled. */
+  exportHar(): boolean
+
+  /** Console input: runs one expression in the active tab and returns what came back as text. */
+  evaluate(expression: string): string
+  emulation(): Emulation
+  setEmulation(emulation: Emulation): Emulation
+  storage(): StorageDump
+  setStorage(kind: 'local' | 'session', key: string, value: string): void
+  removeStorage(kind: 'local' | 'session', key: string): void
+  removeCookie(name: string, domain: string, path: string): void
+  clearSiteData(): void
+  blocker(): { enabled: boolean; blocked: number }
+  setBlocker(enabled: boolean): void
 
   responsiveCheck(): Issue[]
   widthSweep(widths: number[]): WidthReport[]

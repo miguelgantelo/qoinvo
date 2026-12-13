@@ -1,0 +1,199 @@
+import type { NetworkEntry } from './services'
+
+/** Everything a request needs to be repeated outside the browser. */
+type Request = Pick<NetworkEntry, 'method' | 'url' | 'requestHeaders' | 'postData'>
+
+// Chrome adds these itself; repeating them by hand makes the copied command fail or lie.
+const SKIPPED = /^(:|host$|content-length$|connection$|accept-encoding$)/i
+const headersOf = (request: Request): [string, string][] => Object.entries(request.requestHeaders).filter(([name]) => !SKIPPED.test(name))
+const quote = (text: string): string => `'${text.replaceAll("'", `'\\''`)}'`
+
+export function toCurl(request: Request): string {
+  const parts = ['curl', quote(request.url)]
+  if (request.method !== 'GET') parts.push('-X', request.method)
+  for (const [name, value] of headersOf(request)) parts.push('-H', quote(`${name}: ${value}`))
+  if (request.postData) parts.push('--data-raw', quote(request.postData))
+  return parts.join(' ')
+}
+
+export function toFetch(request: Request): string {
+  const init: Record<string, unknown> = { method: request.method, headers: Object.fromEntries(headersOf(request)) }
+  if (request.postData) init['body'] = request.postData
+  return `fetch(${JSON.stringify(request.url)}, ${JSON.stringify(init, null, 2)})`
+}
+
+/** HAR 1.2, the format every browser and tool (Charles, WebPageTest…) can open. */
+export function toHar(entries: NetworkEntry[], version: string, now = new Date()): string {
+  const pairs = (headers: Record<string, string>) => Object.entries(headers).map(([name, value]) => ({ name, value }))
+  const har = {
+    log: {
+      version: '1.2',
+      creator: { name: 'Qoinvo', version },
+      entries: entries.map((e) => ({
+        startedDateTime: now.toISOString(),
+        time: e.duration,
+        request: {
+          method: e.method,
+          url: e.url,
+          httpVersion: 'HTTP/1.1',
+          headers: pairs(e.requestHeaders),
+          queryString: [...new URL(e.url, 'http://x').searchParams].map(([name, value]) => ({ name, value })),
+          cookies: [],
+          headersSize: -1,
+          bodySize: e.postData.length,
+          ...(e.postData && { postData: { mimeType: e.requestHeaders['content-type'] ?? '', text: e.postData } })
+        },
+        response: {
+          status: e.status,
+          statusText: e.failed,
+          httpVersion: 'HTTP/1.1',
+          headers: pairs(e.responseHeaders),
+          cookies: [],
+          content: { size: e.size, mimeType: e.responseHeaders['content-type'] ?? '' },
+          redirectURL: e.responseHeaders['location'] ?? '',
+          headersSize: -1,
+          bodySize: e.size
+        },
+        cache: {},
+        timings: { send: 0, wait: e.duration, receive: 0 }
+      }))
+    }
+  }
+  return JSON.stringify(har, null, 2)
+}
+
+export const USER_AGENTS = [
+  { id: 'default', name: 'Predeterminado', value: '' },
+  {
+    id: 'iphone',
+    name: 'iPhone (Safari)',
+    value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
+  },
+  {
+    id: 'android',
+    name: 'Android (Chrome)',
+    value: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36'
+  },
+  { id: 'firefox', name: 'Firefox (escritorio)', value: 'Mozilla/5.0 (X11; Linux x86_64; rv:127.0) Gecko/20100101 Firefox/127.0' },
+  {
+    id: 'safari',
+    name: 'Safari (macOS)',
+    value: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15'
+  },
+  { id: 'googlebot', name: 'Googlebot', value: 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' }
+] as const
+
+export const VISION = [
+  ['none', 'Visión normal'],
+  ['blurredVision', 'Visión borrosa'],
+  ['reducedContrast', 'Contraste reducido'],
+  ['protanopia', 'Protanopia (sin rojo)'],
+  ['deuteranopia', 'Deuteranopia (sin verde)'],
+  ['tritanopia', 'Tritanopia (sin azul)'],
+  ['achromatopsia', 'Acromatopsia (sin color)']
+] as const
+
+/** Same presets as Chrome DevTools: bytes per second and round trip in ms. */
+export const THROTTLE = {
+  none: { label: 'Sin límite', latency: 0, down: -1, up: -1 },
+  fast3g: { label: '3G rápido', latency: 562, down: 180_000, up: 84_375 },
+  slow3g: { label: '3G lento', latency: 2000, down: 50_000, up: 50_000 }
+} as const
+
+export type ThrottleId = keyof typeof THROTTLE
+
+/** Tweaks applied to one tab. Everything off is how a page normally loads. */
+export interface Emulation {
+  userAgent: string
+  vision: (typeof VISION)[number][0]
+  colorScheme: '' | 'light' | 'dark'
+  reducedMotion: boolean
+  printMedia: boolean
+  noScript: boolean
+  cacheOff: boolean
+  throttle: ThrottleId
+}
+
+export const NO_EMULATION: Emulation = {
+  userAgent: '',
+  vision: 'none',
+  colorScheme: '',
+  reducedMotion: false,
+  printMedia: false,
+  noScript: false,
+  cacheOff: false,
+  throttle: 'none'
+}
+
+/** Anything from the UI becomes a safe Emulation; unknown values fall back to "off". */
+export function parseEmulation(value: unknown): Emulation {
+  const v = (value ?? {}) as Partial<Record<keyof Emulation, unknown>>
+  const userAgent = typeof v.userAgent === 'string' ? v.userAgent.replace(/[\r\n]/g, ' ').trim().slice(0, 512) : ''
+  return {
+    userAgent,
+    vision: VISION.some(([id]) => id === v.vision) ? (v.vision as Emulation['vision']) : 'none',
+    colorScheme: v.colorScheme === 'light' || v.colorScheme === 'dark' ? v.colorScheme : '',
+    reducedMotion: v.reducedMotion === true,
+    printMedia: v.printMedia === true,
+    noScript: v.noScript === true,
+    cacheOff: v.cacheOff === true,
+    throttle: typeof v.throttle === 'string' && Object.hasOwn(THROTTLE, v.throttle) ? (v.throttle as ThrottleId) : 'none'
+  }
+}
+
+export const isEmulating = (emulation: Emulation): boolean => JSON.stringify(emulation) !== JSON.stringify(NO_EMULATION)
+
+/** Hosts that only serve ads or tracking. Matching a host also matches its subdomains. */
+export const BLOCKED_HOSTS = [
+  'doubleclick.net',
+  'googlesyndication.com',
+  'googleadservices.com',
+  'adservice.google.com',
+  'google-analytics.com',
+  'googletagmanager.com',
+  'googletagservices.com',
+  'connect.facebook.net',
+  'scorecardresearch.com',
+  'taboola.com',
+  'outbrain.com',
+  'adnxs.com',
+  'criteo.com',
+  'criteo.net',
+  'hotjar.com',
+  'quantserve.com',
+  'amazon-adsystem.com',
+  'adsrvr.org',
+  'pubmatic.com',
+  'rubiconproject.com',
+  'moatads.com',
+  'mathtag.com',
+  'bat.bing.com'
+]
+
+/** Should this request be cancelled? Only third-party subresources: pages the user opens are never blocked. */
+export function isBlocked(url: string, pageUrl: string, resourceType: string, hosts: readonly string[] = BLOCKED_HOSTS): boolean {
+  if (resourceType === 'mainFrame' || !URL.canParse(url)) return false
+  const target = new URL(url)
+  if (!/^https?:$/.test(target.protocol)) return false
+  if (URL.canParse(pageUrl) && new URL(pageUrl).hostname === target.hostname) return false
+  return hosts.some((host) => target.hostname === host || target.hostname.endsWith(`.${host}`))
+}
+
+export interface CookieRow {
+  name: string
+  value: string
+  domain: string
+  path: string
+  secure: boolean
+  httpOnly: boolean
+  /** Unix seconds, or 0 for a session cookie. */
+  expires: number
+}
+
+export interface StorageDump {
+  cookies: CookieRow[]
+  local: [string, string][]
+  session: [string, string][]
+}
+
+export type StorageKind = 'local' | 'session' | 'cookie'

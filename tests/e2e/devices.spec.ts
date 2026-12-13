@@ -112,8 +112,10 @@ test('emulates size, pixel ratio, touch, color scheme, motion and offline', asyn
 
   await ui.getByLabel('Esquema de color').selectOption('dark')
   await expect.poll(() => inDevices('matchMedia("(prefers-color-scheme: dark)").matches')).toContain(true)
+  // Some systems (CI runners on Windows and macOS) already ask for reduced motion: compare with how it started.
+  const reducedByDefault = (await inDevices<boolean>('matchMedia("(prefers-reduced-motion: reduce)").matches'))[1]
   await ui.getByLabel('Movimiento reducido').check()
-  await expect.poll(() => inDevices('matchMedia("(prefers-reduced-motion: reduce)").matches')).toEqual([true, false])
+  await expect.poll(() => inDevices('matchMedia("(prefers-reduced-motion: reduce)").matches')).toEqual([true, reducedByDefault])
   await ui.locator('label', { hasText: /^Red/ }).locator('select').selectOption('offline')
   await expect.poll(() => inDevices('fetch("/x").then(() => true, () => false)')).toEqual([false, true])
 })

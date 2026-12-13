@@ -94,6 +94,9 @@ export function App() {
     { label: 'Cerrar pestaña', run: () => browser.run({ type: 'close', id: tab.id }) },
     { label: 'Reabrir pestaña cerrada', run: () => browser.run({ type: 'reopen' }) },
     { label: 'Imprimir la página', run: () => browser.run({ type: 'print' }) },
+    { label: 'Guardar la página como PDF', run: () => browser.run({ type: 'pdf' }) },
+    { label: 'Copiar la dirección de la página', run: () => browser.run({ type: 'copyUrl' }) },
+    ...state.tabs.filter((t) => t.id !== tab.id).map((t) => ({ label: `Ir a la pestaña: ${t.title}`, run: () => browser.run({ type: 'activate', id: t.id }) })),
     { label: 'Recargar', run: () => browser.run({ type: 'reload' }) },
     { label: 'Ir al inicio', run: () => browser.run({ type: 'home' }) },
     { label: 'Buscar en la página', run: () => setFinding(true) },
@@ -439,6 +442,34 @@ function Placeholder({ tab, actions }: { tab: Tab; actions: StartAction[] }) {
 
 const THEMES: Record<Theme, string> = { system: 'Sistema', light: 'Claro', dark: 'Oscuro' }
 
+/** Ad and tracker blocking: off by default, one switch, and it says how much it has stopped. */
+function Blocker() {
+  const [info, setInfo] = useState({ enabled: false, blocked: 0 })
+  useEffect(() => {
+    void services.blocker().then(setInfo)
+  }, [])
+  return (
+    <fieldset className="grid gap-1">
+      <legend className="mb-2 font-medium">Privacidad</legend>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={info.enabled}
+          onChange={(e) => {
+            setInfo({ ...info, enabled: e.target.checked })
+            void services.setBlocker(e.target.checked)
+          }}
+        />
+        Bloquear anuncios y rastreadores de terceros
+      </label>
+      <p className="text-muted">
+        Cancela las peticiones a una lista corta de redes publicitarias y de analítica. Las páginas que abres nunca se bloquean.
+        {info.enabled && ` Bloqueadas en esta sesión: ${info.blocked}.`}
+      </p>
+    </fieldset>
+  )
+}
+
 function SettingsPanel({ state }: { state: State }) {
   const [home, setHome] = useState(state.home)
   const [custom, setCustom] = useState(state.customEngine)
@@ -510,6 +541,7 @@ function SettingsPanel({ state }: { state: State }) {
         </div>
         <p className="text-muted">El color principal tiñe también los fondos. Elige uno con buen contraste con el texto.</p>
       </fieldset>
+      <Blocker />
       <AISettingsForm />
       <div className="grid gap-2">
         <label htmlFor="engine" className="font-medium">

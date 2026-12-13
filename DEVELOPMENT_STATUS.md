@@ -154,3 +154,13 @@ Layout: `src/main` (window, tabs, storage), `src/preload` (bridge), `src/rendere
 - User agent: `qoinvo/x` and `Electron/x` tokens removed (`app.userAgentFallback`). Hypothesis for pages that reloaded every ~5 s: search engines served a bot challenge. Not confirmed.
 - CI runs typecheck, unit and E2E on Linux (xvfb), Windows and macOS.
 - Tests: 55 unit, 47 E2E.
+
+## Completed (2026-12-13): developer tools pass
+
+- Console: one-line JavaScript REPL (Runtime.evaluate in the active page, history with arrows).
+- Storage tab: cookies, localStorage, sessionStorage — edit, add, delete, clear site data.
+- Emulate tab: User-Agent presets/custom, vision deficiencies, colour scheme, reduced motion, print media, JS off, cache off, network throttling (per tab).
+- Network: type/error filter, copy as cURL / fetch, export HAR 1.2.
+- Browser: save page as PDF, copy page address, jump-to-tab commands in the palette, optional ad/tracker blocker (third-party only, short host list — not a full filter-list engine; off by default).
+- Cross-OS fixes: project path check ran realpath before containment (wrong error on Windows/macOS); debug-panel warning contrast; Electron security warning silenced; e2e made portable (macOS Cmd, OS reduced-motion).
+- Tests: 65 unit + 54 e2e pass on Linux locally; Windows/macOS verified through CI.
