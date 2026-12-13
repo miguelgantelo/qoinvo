@@ -37,6 +37,8 @@ export interface State {
   tabs: Tab[]
   activeId: number
   theme: Theme
+  /** Interface language: an id from LANGUAGES. */
+  language: string
   home: string
   /** Id from ENGINES, or 'custom'. */
   engine: string
@@ -69,6 +71,7 @@ export type Command =
   | { type: 'navigate'; input: string }
   | { type: 'back' | 'forward' | 'reload' | 'stop' | 'home' | 'devtools' | 'bookmark' }
   | { type: 'theme'; theme: Theme }
+  | { type: 'language'; language: string }
   | { type: 'setHome'; input: string }
   | { type: 'setColors'; colors: Colors }
   | { type: 'setEngine'; id: string; custom: string }

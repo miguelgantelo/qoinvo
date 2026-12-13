@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { apply, current, redo, toCss, undo, type Change, type History } from '../shared/edits'
 import type { Details, InspectRequest } from '../shared/inspect'
 import { errorText, services, type Preview, type SheetSource } from '../shared/services'
+import { tr } from '../shared/i18n'
 
 const inspect = <T = void,>(request: InspectRequest) => window.browser.inspect<T>(request)
 
@@ -102,7 +103,7 @@ export function StyleEditor({ id, details, history, onHistory, reload }: Props) 
   const copy = (kind: 'css' | 'html') =>
     run(async () => {
       await services.copyText(kind === 'css' ? await css() : await inspect<string>({ type: 'html', id }))
-      setMessage(`${kind.toUpperCase()} copiado`)
+      setMessage(tr('{what} copiado', { what: kind.toUpperCase() }))
     })
 
   const save = () =>
@@ -117,7 +118,7 @@ export function StyleEditor({ id, details, history, onHistory, reload }: Props) 
       await services.applyEdit(preview!)
       setPreview(null)
       await reset(changes.map(([p]) => p))
-      setMessage(`Guardado en ${preview!.file}. Recarga si el servidor de desarrollo no lo hace.`)
+      setMessage(tr('Guardado en {file}. Recarga si el servidor de desarrollo no lo hace.', { file: preview!.file }))
     })
 
   const input = (property: string, className: string, label?: string) => {
@@ -161,7 +162,7 @@ export function StyleEditor({ id, details, history, onHistory, reload }: Props) 
           )}
         </div>
         {changed && (
-          <button type="button" aria-label={`Restablecer ${c.property}`} title="Restablecer propiedad" onClick={() => run(() => reset([c.property]))}>
+          <button type="button" aria-label={`Restablecer ${c.property}`} title={tr("Restablecer propiedad")} onClick={() => run(() => reset([c.property]))}>
             ↺
           </button>
         )}
@@ -193,9 +194,9 @@ export function StyleEditor({ id, details, history, onHistory, reload }: Props) 
 
   return (
     <div className="grid gap-3 px-3 pb-4 text-xs">
-      <p className="text-muted">Los cambios son temporales (se pierden al recargar) hasta guardarlos en el código.</p>
+      <p className="text-muted">{tr("Los cambios son temporales (se pierden al recargar) hasta guardarlos en el código.")}</p>
       <label className="grid gap-1">
-        Clases (p. ej. de Tailwind; solo en vivo, no se guardan)
+        {tr("Clases (p. ej. de Tailwind; solo en vivo, no se guardan)")}
         <input
           value={classes}
           spellCheck={false}
@@ -206,43 +207,43 @@ export function StyleEditor({ id, details, history, onHistory, reload }: Props) 
         />
       </label>
       <div className="flex flex-wrap gap-1">
-        {button('Deshacer', () => step(undo), !history.done.length)}
-        {button('Rehacer', () => step(redo), !history.undone.length)}
-        {button('Restablecer elemento', () => run(() => reset(changes.map(([p]) => p))), !changes.length)}
-        {button('Copiar CSS', () => copy('css'), !changes.length)}
-        {button('Copiar HTML', () => copy('html'))}
-        {button('Exportar…',() => run(async () => services.saveFile('changes.css', await css(), false)), !changes.length)}
+        {button(tr('Deshacer'), () => step(undo), !history.done.length)}
+        {button(tr('Rehacer'), () => step(redo), !history.undone.length)}
+        {button(tr('Restablecer elemento'), () => run(() => reset(changes.map(([p]) => p))), !changes.length)}
+        {button(tr('Copiar CSS'), () => copy('css'), !changes.length)}
+        {button(tr('Copiar HTML'), () => copy('html'))}
+        {button(tr('Exportar…'),() => run(async () => services.saveFile('changes.css', await css(), false)), !changes.length)}
       </div>
       {changes.length > 0 &&
         (rules.length ? (
           <div className="flex gap-1">
-            <select aria-label="Regla a actualizar" value={target} onChange={(e) => setTarget(Number(e.target.value))} className={`${field} flex-1`}>
+            <select aria-label={tr("Regla a actualizar")} value={target} onChange={(e) => setTarget(Number(e.target.value))} className={`${field} flex-1`}>
               {rules.map((r, i) => (
                 <option key={i} value={i}>
                   {r.selector} — {r.source}
                 </option>
               ))}
             </select>
-            {button('Guardar en el código…', save)}
+            {button(tr('Guardar en el código…'), save)}
           </div>
         ) : (
-          <p className="text-muted">Ninguna regla de hoja de estilos apunta a este elemento: usa Copiar CSS.</p>
+          <p className="text-muted">{tr("Ninguna regla de hoja de estilos apunta a este elemento: usa Copiar CSS.")}</p>
         ))}
       {preview && (
-        <div role="group" aria-label="Vista previa del cambio" className="grid gap-1 rounded border border-line p-2">
+        <div role="group" aria-label={tr("Vista previa del cambio")} className="grid gap-1 rounded border border-line p-2">
           <strong>{preview.file}</strong>
           <pre className="overflow-auto font-mono">{preview.diff}</pre>
           <div className="flex gap-1">
-            {button('Aplicar al archivo', write)}
-            {button('Cancelar', () => setPreview(null))}
+            {button(tr('Aplicar al archivo'), write)}
+            {button(tr('Cancelar'), () => setPreview(null))}
           </div>
         </div>
       )}
       {message && <p role="status">{message}</p>}
-      {box('margin', box('padding', <div className="rounded bg-surface py-2 text-center text-muted">contenido</div>))}
+      {box('margin', box('padding', <div className="rounded bg-surface py-2 text-center text-muted">{tr("contenido")}</div>))}
       {GROUPS.map(([title, controls]) => (
         <details key={title} open={title === 'Tamaño' || title === 'Color y fondo'}>
-          <summary className="cursor-pointer font-medium">{title}</summary>
+          <summary className="cursor-pointer font-medium">{tr(title)}</summary>
           <div className="grid gap-1 pt-1">{controls.map(control)}</div>
         </details>
       ))}

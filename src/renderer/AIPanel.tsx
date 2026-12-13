@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useResize } from './useResize'
 import { errorText, services, type AiSettings, type Preview } from '../shared/services'
 import { parseProposals, type Proposal } from '../shared/source'
+import { tr } from '../shared/i18n'
 
 export interface Selection {
   selector: string
@@ -19,6 +20,7 @@ interface Turn {
   text: string
 }
 
+// Shown through tr() where they are rendered.
 const SUGGESTIONS = ['¿Por qué se ve mal este elemento?', 'Explica los errores de la consola', '¿Qué reglas CSS afectan a esto?']
 
 export function AIPanel({ url, selection, onConfigure }: { url: string; selection: Selection | null; onConfigure: () => void }) {
@@ -118,35 +120,35 @@ export function AIPanel({ url, selection, onConfigure }: { url: string; selectio
   return (
     <div className="relative flex shrink-0" style={{ width }}>
       {handle}
-      <aside aria-label="Asistente de IA" className="flex h-full w-full flex-col overflow-hidden border-l border-line bg-surface text-xs">
+      <aside aria-label={tr("Asistente de IA")} className="flex h-full w-full flex-col overflow-hidden border-l border-line bg-surface text-xs">
         <header className="flex items-center gap-2 border-b border-line px-3 py-2">
-          <strong className="flex-1">Asistente</strong>
+          <strong className="flex-1">{tr("Asistente")}</strong>
           {configured && <span className="truncate text-muted">{settings.model || 'sin modelo'} · {host}</span>}
-          <button type="button" aria-label="Ajustes del asistente" title="Ajustes del asistente" className="grid size-6 place-items-center rounded hover:bg-line" onClick={onConfigure}>
+          <button type="button" aria-label={tr("Ajustes del asistente")} title={tr("Ajustes del asistente")} className="grid size-6 place-items-center rounded hover:bg-line" onClick={onConfigure}>
             <Settings2 size={14} />
           </button>
         </header>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-3" role="log" aria-label="Conversación">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-3" role="log" aria-label={tr("Conversación")}>
           {turns.length === 0 && payload === null && (
             <div className="m-auto grid max-w-64 justify-items-center gap-3 text-center">
               {configured ? (
                 <>
-                  <p className="text-base font-medium">¿En qué te ayudo con esta página?</p>
-                  <p className="text-muted">Solo se envía lo que marques abajo, y antes ves el texto exacto. Nada se cambia en tu código sin que lo apruebes.</p>
+                  <p className="text-base font-medium">{tr("¿En qué te ayudo con esta página?")}</p>
+                  <p className="text-muted">{tr("Solo se envía lo que marques abajo, y antes ves el texto exacto. Nada se cambia en tu código sin que lo apruebes.")}</p>
                   <div className="grid w-full gap-1">
                     {SUGGESTIONS.map((text) => (
-                      <button key={text} type="button" className="rounded-lg border border-line px-3 py-2 text-left hover:bg-line" onClick={() => edit(setQuestion)(text)}>
-                        {text}
+                      <button key={text} type="button" className="rounded-lg border border-line px-3 py-2 text-left hover:bg-line" onClick={() => edit(setQuestion)(tr(text))}>
+                        {tr(text)}
                       </button>
                     ))}
                   </div>
                 </>
               ) : (
                 <>
-                  <p className="text-base font-medium">Falta elegir el modelo</p>
-                  <p className="text-muted">Añade tu proveedor y tu clave de API en Ajustes para empezar a chatear.</p>
-                  <button type="button" className="rounded-lg border border-accent bg-accent/15 px-3 py-2" onClick={onConfigure}>Configurar el asistente</button>
+                  <p className="text-base font-medium">{tr("Falta elegir el modelo")}</p>
+                  <p className="text-muted">{tr("Añade tu proveedor y tu clave de API en Ajustes para empezar a chatear.")}</p>
+                  <button type="button" className="rounded-lg border border-accent bg-accent/15 px-3 py-2" onClick={onConfigure}>{tr("Configurar el asistente")}</button>
                 </>
               )}
             </div>
@@ -158,7 +160,7 @@ export function AIPanel({ url, selection, onConfigure }: { url: string; selectio
               <p key={i} role="alert" className="rounded-lg border border-line px-3 py-2">{turn.text}</p>
             ) : (
               <div key={i} className="mr-4 grid gap-2">
-                <p aria-label="Respuesta" className="rounded-lg bg-chrome px-3 py-2 whitespace-pre-wrap select-text">{turn.text}</p>
+                <p aria-label={tr("Respuesta")} className="rounded-lg bg-chrome px-3 py-2 whitespace-pre-wrap select-text">{turn.text}</p>
                 {parseProposals(turn.text).map((proposal, n) => (
                   <Change key={`${i}-${n}`} proposal={proposal} />
                 ))}
@@ -167,23 +169,23 @@ export function AIPanel({ url, selection, onConfigure }: { url: string; selectio
           )}
           {payload !== null && (
             <div className="grid gap-1 rounded-lg border border-accent p-2">
-              <label htmlFor="ai-payload" className="font-medium">Esto es lo que se enviará. Puedes editarlo.</label>
-              <textarea id="ai-payload" aria-label="Datos a enviar" rows={9} value={payload} onChange={(e) => setPayload(e.target.value)} className="rounded border border-line bg-chrome p-2 font-mono select-text" />
+              <label htmlFor="ai-payload" className="font-medium">{tr("Esto es lo que se enviará. Puedes editarlo.")}</label>
+              <textarea id="ai-payload" aria-label={tr("Datos a enviar")} rows={9} value={payload} onChange={(e) => setPayload(e.target.value)} className="rounded border border-line bg-chrome p-2 font-mono select-text" />
               <div className="flex gap-1">
                 <button type="button" className={`${action} flex-1`} disabled={busy} onClick={send}>Enviar a {host}</button>
-                <button type="button" className={action} onClick={() => setPayload(null)}>Cancelar</button>
+                <button type="button" className={action} onClick={() => setPayload(null)}>{tr("Cancelar")}</button>
               </div>
             </div>
           )}
-          {busy && payload === null && <p role="status" className="text-muted">Pensando…</p>}
+          {busy && payload === null && <p role="status" className="text-muted">{tr("Pensando…")}</p>}
           <div ref={end} />
         </div>
 
         <div className="grid gap-2 border-t border-line p-3">
-          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Contexto que se adjunta">
-            {chip('Dirección', include.url, () => edit(setInclude)({ ...include, url: !include.url }))}
-            {chip(selection ? `Elemento ${selection.selector.split(' > ').pop()}` : 'Elemento', include.element && !!selection, () => edit(setInclude)({ ...include, element: !include.element }), !selection)}
-            {chip('Consola', include.console, () => edit(setInclude)({ ...include, console: !include.console }))}
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label={tr("Contexto que se adjunta")}>
+            {chip(tr('Dirección'), include.url, () => edit(setInclude)({ ...include, url: !include.url }))}
+            {chip(selection ? tr('Elemento {name}', { name: selection.selector.split(' > ').pop() ?? '' }) : tr('Elemento'), include.element && !!selection, () => edit(setInclude)({ ...include, element: !include.element }), !selection)}
+            {chip(tr('Consola'), include.console, () => edit(setInclude)({ ...include, console: !include.console }))}
             {files.length > 0 && (
               <details className="relative">
                 <summary className={`cursor-pointer rounded-full border px-2 py-0.5 ${picked.length ? 'border-accent bg-accent/15' : 'border-line hover:bg-line'}`}>Archivos ({picked.length})</summary>
@@ -200,9 +202,9 @@ export function AIPanel({ url, selection, onConfigure }: { url: string; selectio
           </div>
           <div className="flex items-end gap-1">
             <textarea
-              aria-label="Pregunta"
+              aria-label={tr("Pregunta")}
               rows={2}
-              placeholder={configured ? 'Pregunta sobre esta página…' : 'Configura primero el asistente en Ajustes'}
+              placeholder={configured ? tr('Pregunta sobre esta página…') : tr('Configura primero el asistente en Ajustes')}
               value={question}
               onChange={(e) => edit(setQuestion)(e.target.value)}
               onKeyDown={(e) => {
@@ -213,7 +215,7 @@ export function AIPanel({ url, selection, onConfigure }: { url: string; selectio
               }}
               className="min-w-0 flex-1 resize-none rounded border border-line bg-chrome p-2 select-text"
             />
-            <button type="button" className={`${action} h-9`} disabled={!question.trim() || busy || !configured} onClick={prepare}>Enviar</button>
+            <button type="button" className={`${action} h-9`} disabled={!question.trim() || busy || !configured} onClick={prepare}>{tr("Enviar")}</button>
           </div>
         </div>
       </aside>
@@ -229,7 +231,7 @@ function Change({ proposal }: { proposal: Proposal }) {
     void services.applyEdit(preview!).then(
       () => {
         setPreview(null)
-        setMessage('Aplicado. Página recargada: comprueba el resultado.')
+        setMessage(tr('Aplicado. Página recargada: comprueba el resultado.'))
         window.browser.run({ type: 'reload' })
       },
       (r) => setMessage(errorText(r))
@@ -240,10 +242,10 @@ function Change({ proposal }: { proposal: Proposal }) {
       {preview ? (
         <>
           <pre className="overflow-auto font-mono select-text">{preview.diff}</pre>
-          <button type="button" className={action} onClick={accept}>Aprobar y aplicar</button>
+          <button type="button" className={action} onClick={accept}>{tr("Aprobar y aplicar")}</button>
         </>
       ) : (
-        <button type="button" className={action} onClick={show}>Ver diferencias</button>
+        <button type="button" className={action} onClick={show}>{tr("Ver diferencias")}</button>
       )}
       {message && <p role="status">{message}</p>}
     </div>

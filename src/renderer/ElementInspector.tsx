@@ -4,6 +4,7 @@ import type { Selection } from './AIPanel'
 import { StyleEditor } from './StyleEditor'
 import { ChevronDown, ChevronRight, RefreshCw, SquareMousePointer, X } from 'lucide-react'
 import { pathTo, type Details, type InspectRequest, type Overlay, type TreeNode } from '../shared/inspect'
+import { tr } from '../shared/i18n'
 
 const inspect = <T = void,>(request: InspectRequest) => window.browser.inspect<T>(request)
 
@@ -51,13 +52,13 @@ export function ElementInspector({ deviceId, onClose, onSelection }: Props) {
   const connect = useCallback(async () => {
     setError('')
     try {
-      if (!(await inspect<boolean>({ type: 'open', deviceId }))) return setError('La página aún no está lista. Actualiza para reintentar.')
+      if (!(await inspect<boolean>({ type: 'open', deviceId }))) return setError(tr('La página aún no está lista. Actualiza para reintentar.'))
       await loadTree()
       // As in Chrome: the next click on the page selects that element.
       await inspect({ type: 'pick', on: true })
       setPicking(true)
     } catch (reason) {
-      setError(`No se puede inspeccionar esta página:${String(reason)}`)
+      setError(tr('No se puede inspeccionar esta página:{reason}', { reason: String(reason) }))
     }
   }, [deviceId, loadTree])
 
@@ -109,23 +110,23 @@ export function ElementInspector({ deviceId, onClose, onSelection }: Props) {
   const button = 'grid size-7 place-items-center rounded-md hover:bg-line aria-pressed:bg-line aria-pressed:text-accent'
 
   return (
-    <aside aria-label="Inspector de elementos" className="relative flex shrink-0 flex-col border-l border-line bg-surface" style={{ width }}>
-      <div role="separator" aria-label="Redimensionar inspector" onPointerDown={resize} className="absolute inset-y-0 left-0 z-10 w-1.5 cursor-col-resize hover:bg-accent" />
+    <aside aria-label={tr("Inspector de elementos")} className="relative flex shrink-0 flex-col border-l border-line bg-surface" style={{ width }}>
+      <div role="separator" aria-label={tr("Redimensionar inspector")} onPointerDown={resize} className="absolute inset-y-0 left-0 z-10 w-1.5 cursor-col-resize hover:bg-accent" />
       <div className="flex items-center gap-1 border-b border-line bg-chrome px-2 py-1.5">
         <button
           type="button"
           className="flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1 hover:bg-line aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-white"
-          aria-label="Elegir elemento en la página"
+          aria-label={tr("Elegir elemento en la página")}
           aria-pressed={picking}
           onClick={togglePick}
         >
-          <SquareMousePointer size={15} /> {picking ? 'Seleccionando' : 'Seleccionar'}
+          <SquareMousePointer size={15} /> {picking ? tr('Seleccionando') : tr('Seleccionar')}
         </button>
         <span className="min-w-0 flex-1" />
-        <button type="button" className={button} aria-label="Actualizar árbol" title="Actualizar árbol" onClick={() => void connect()}>
+        <button type="button" className={button} aria-label={tr("Actualizar árbol")} title={tr("Actualizar árbol")} onClick={() => void connect()}>
           <RefreshCw size={14} />
         </button>
-        <button type="button" className={button} aria-label="Cerrar inspector" onClick={onClose}>
+        <button type="button" className={button} aria-label={tr("Cerrar inspector")} onClick={onClose}>
           <X size={15} />
         </button>
       </div>
@@ -139,7 +140,7 @@ export function ElementInspector({ deviceId, onClose, onSelection }: Props) {
       )}
       <div
         role="tree"
-        aria-label="Árbol DOM"
+        aria-label={tr("Árbol DOM")}
         className="h-1/4 min-h-24 shrink-0 resize-y overflow-auto border-b border-line py-1 font-mono text-xs"
         onMouseLeave={() => void inspect({ type: 'highlight', id: null }).catch(() => {})}
       >
@@ -156,7 +157,7 @@ export function ElementInspector({ deviceId, onClose, onSelection }: Props) {
           editor={<StyleEditor id={selected} details={details} history={history} onHistory={setHistory} reload={() => void inspect<Details>({ type: 'details', id: selected }).then(setDetails)} />}
         />
       ) : (
-        <p className="p-3 text-muted">Elige un elemento en el árbol o en la página.</p>
+        <p className="p-3 text-muted">{tr("Elige un elemento en el árbol o en la página.")}</p>
       )}
     </aside>
   )
@@ -178,7 +179,7 @@ function Breadcrumb({ tree, id, onSelect }: { tree: TreeNode[]; id: number; onSe
     return node
   })
   return (
-    <nav aria-label="Elemento seleccionado" className="flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-line px-2 py-1 font-mono text-xs">
+    <nav aria-label={tr("Elemento seleccionado")} className="flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-line px-2 py-1 font-mono text-xs">
       {trail.map((node) => (
         <button
           key={node.id}
@@ -289,14 +290,14 @@ function ElementDetails({ id, details, editor }: { id: number; details: Details;
     <div className="min-h-0 flex-1 overflow-auto select-text">
       <div className="sticky top-0 z-10 flex items-center gap-1 border-b border-line bg-surface px-3 py-2">
         {(['rules', 'computed', 'edit'] as const).map((name) => (
-          <button key={name} type="button" aria-label={{ rules: 'Estilos', computed: 'Calculados', edit: 'Editar' }[name]} aria-pressed={view === name} onClick={() => setView(name)} className="rounded-lg px-2.5 py-1 hover:bg-line aria-pressed:bg-accent aria-pressed:text-white">
-            {{ rules: 'Estilos', computed: 'Calculados', edit: '✎ Editar' }[name]}
+          <button key={name} type="button" aria-label={tr({ rules: 'Estilos', computed: 'Calculados', edit: 'Editar' }[name])} aria-pressed={view === name} onClick={() => setView(name)} className="rounded-lg px-2.5 py-1 hover:bg-line aria-pressed:bg-accent aria-pressed:text-white">
+            {tr({ rules: 'Estilos', computed: 'Calculados', edit: 'Editar' }[name])}
           </button>
         ))}
-        <input aria-label="Filtrar propiedades" placeholder="Filtrar" hidden={view === 'edit'} value={filter} onChange={(e) => setFilter(e.target.value)} className="ml-auto h-6 w-24 min-w-0 rounded border border-line bg-chrome px-2" />
+        <input aria-label={tr("Filtrar propiedades")} placeholder={tr("Filtrar")} hidden={view === 'edit'} value={filter} onChange={(e) => setFilter(e.target.value)} className="ml-auto h-6 w-24 min-w-0 rounded border border-line bg-chrome px-2" />
       </div>
       {/* Only with the styles, so Edit and All values start at the top. */}
-      <div aria-label="Disposición" role="group" hidden={view !== 'rules'} className="grid gap-2 border-b border-line p-3 text-xs [&[hidden]]:hidden">
+      <div aria-label={tr("Disposición")} role="group" hidden={view !== 'rules'} className="grid gap-2 border-b border-line p-3 text-xs [&[hidden]]:hidden">
         {layer(
           'margin',
           'bg-orange-500/10',
@@ -337,7 +338,7 @@ function ElementDetails({ id, details, editor }: { id: number; details: Details;
               void inspect({ type: 'overlay', id, kind, on: e.target.checked })
             }}
           />
-          Mostrar guías {kind}
+          {tr('Mostrar guías')} {kind}
         </label>
       )}
       {view === 'edit' && editor}

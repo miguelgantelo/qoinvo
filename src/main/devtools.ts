@@ -1,5 +1,6 @@
 import type { WebContents } from 'electron'
 import { matchMock, NO_DEBUG, NO_EMULATION, parseEmulation, parseMocks, THROTTLE, topFunctions, type CookieRow, type CpuProfile, type DebugState, type DebugStep, type Emulation, type HotFunction, type MockRule, type StorageDump } from '../shared/devtools'
+import { tr } from '../shared/i18n'
 
 const applied = new WeakMap<WebContents, Emulation>()
 
@@ -30,7 +31,7 @@ export async function emulate(contents: WebContents, value: unknown): Promise<Em
 
 const pageUrl = (contents: WebContents): string => {
   const url = contents.getURL()
-  if (!/^https?:/.test(url)) throw new Error('El almacenamiento solo está disponible en páginas http(s)')
+  if (!/^https?:/.test(url)) throw new Error(tr('El almacenamiento solo está disponible en páginas http(s)'))
   return url
 }
 
@@ -57,7 +58,7 @@ export async function storageOf(contents: WebContents): Promise<StorageDump> {
 }
 
 const area = (kind: string): string => {
-  if (kind !== 'local' && kind !== 'session') throw new Error('Tipo de almacenamiento desconocido')
+  if (kind !== 'local' && kind !== 'session') throw new Error(tr('Tipo de almacenamiento desconocido'))
   return kind === 'local' ? 'localStorage' : 'sessionStorage'
 }
 
@@ -164,7 +165,7 @@ export async function startProfile(contents: WebContents): Promise<void> {
 }
 
 export async function stopProfile(contents: WebContents): Promise<HotFunction[]> {
-  if (!profiling.has(contents)) throw new Error('No hay un perfil en marcha')
+  if (!profiling.has(contents)) throw new Error(tr('No hay un perfil en marcha'))
   const { profile } = (await contents.debugger.sendCommand('Profiler.stop')) as { profile: CpuProfile }
   profiling.delete(contents)
   lastProfile = profile
@@ -173,7 +174,7 @@ export async function stopProfile(contents: WebContents): Promise<HotFunction[]>
 
 /** The last recorded profile, ready to open in Chrome DevTools (Performance → Load profile). */
 export const lastProfileJson = (): string => {
-  if (!lastProfile) throw new Error('Todavía no hay ningún perfil grabado')
+  if (!lastProfile) throw new Error(tr('Todavía no hay ningún perfil grabado'))
   return JSON.stringify(lastProfile)
 }
 
@@ -245,8 +246,8 @@ export async function setDebugger(contents: WebContents, exceptions: unknown): P
 }
 
 export async function addBreakpoint(contents: WebContents, url: string, line: number): Promise<DebugState> {
-  if (!Number.isInteger(line) || line < 1) throw new Error('La línea debe ser un número desde 1')
-  if (!url.trim()) throw new Error('Indica el archivo (basta un trozo de su dirección)')
+  if (!Number.isInteger(line) || line < 1) throw new Error(tr('La línea debe ser un número desde 1'))
+  if (!url.trim()) throw new Error(tr('Indica el archivo (basta un trozo de su dirección)'))
   const state = debugOf(contents)
   if (!state.enabled) await setDebugger(contents, state.exceptions)
   const { breakpointId } = (await contents.debugger.sendCommand('Debugger.setBreakpointByUrl', {
@@ -267,7 +268,7 @@ export async function removeBreakpoint(contents: WebContents, id: string): Promi
 const STEPS: Record<DebugStep, string> = { resume: 'Debugger.resume', over: 'Debugger.stepOver', into: 'Debugger.stepInto', out: 'Debugger.stepOut' }
 
 export async function stepDebugger(contents: WebContents, step: unknown): Promise<DebugState> {
-  if (typeof step !== 'string' || !Object.hasOwn(STEPS, step)) throw new Error('Paso desconocido')
+  if (typeof step !== 'string' || !Object.hasOwn(STEPS, step)) throw new Error(tr('Paso desconocido'))
   if (!debugOf(contents).paused) return debugState(contents)
   await contents.debugger.sendCommand(STEPS[step as DebugStep]!)
   return debugState(contents)

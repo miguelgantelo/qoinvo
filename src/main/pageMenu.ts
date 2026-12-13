@@ -1,4 +1,5 @@
 import { clipboard, Menu, type ContextMenuParams, type MenuItemConstructorOptions, type WebContents } from 'electron'
+import { tr } from '../shared/i18n'
 
 const separator: MenuItemConstructorOptions = { type: 'separator' }
 const role = (r: 'cut' | 'copy' | 'paste' | 'selectAll', label: string): MenuItemConstructorOptions => ({ role: r, label })
@@ -19,15 +20,15 @@ export function pageMenu(contents: WebContents, params: ContextMenuParams, openT
   const items: MenuItemConstructorOptions[] = [
     ...(link
       ? [
-          { label: 'Abrir enlace en una pestaña nueva', click: () => openTab(link) },
-          { label: 'Copiar dirección del enlace', click: () => clipboard.writeText(link) },
+          { label: tr('Abrir enlace en una pestaña nueva'), click: () => openTab(link) },
+          { label: tr('Copiar dirección del enlace'), click: () => clipboard.writeText(link) },
           separator
         ]
       : []),
     ...(params.mediaType === 'image'
       ? [
-          { label: 'Copiar imagen', click: () => contents.copyImageAt(params.x, params.y) },
-          { label: 'Copiar dirección de la imagen', click: () => clipboard.writeText(params.srcURL) },
+          { label: tr('Copiar imagen'), click: () => contents.copyImageAt(params.x, params.y) },
+          { label: tr('Copiar dirección de la imagen'), click: () => clipboard.writeText(params.srcURL) },
           separator
         ]
       : []),
@@ -42,11 +43,11 @@ export function pageMenu(contents: WebContents, params: ContextMenuParams, openT
       : params.selectionText
         ? [role('copy', 'Copiar'), separator]
         : []),
-    { label: 'Atrás', enabled: history.canGoBack(), click: () => history.goBack() },
-    { label: 'Adelante', enabled: history.canGoForward(), click: () => history.goForward() },
-    { label: 'Recargar', click: () => contents.reload() },
+    { label: tr('Atrás'), enabled: history.canGoBack(), click: () => history.goBack() },
+    { label: tr('Adelante'), enabled: history.canGoForward(), click: () => history.goForward() },
+    { label: tr('Recargar'), click: () => contents.reload() },
     separator,
-    { label: 'Inspeccionar elemento', click: () => contents.inspectElement(params.x, params.y) }
+    { label: tr('Inspeccionar elemento'), click: () => contents.inspectElement(params.x, params.y) }
   ]
   Menu.buildFromTemplate(items).popup()
 }

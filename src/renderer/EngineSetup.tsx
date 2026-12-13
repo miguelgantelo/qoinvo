@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import logo from '../../build/icon.svg'
 import { ENGINES } from '../shared/url'
+import { tr } from '../shared/i18n'
 
 /** First run: the user picks the search engine once and it is saved. */
 export function EngineSetup() {
@@ -10,14 +11,14 @@ export function EngineSetup() {
       <img src={logo} alt="" className="size-14" draggable={false} />
       <div>
         <h1 id="setup-title" className="text-2xl font-semibold">
-          Elige tu buscador
+          {tr("Elige tu buscador")}
         </h1>
         <p className="mt-1 text-muted">
-          Se usa cuando escribes texto en la barra de direcciones. Puedes cambiarlo después en Ajustes, también por uno propio como SearXNG.
+          {tr("Se usa cuando escribes texto en la barra de direcciones. Puedes cambiarlo después en Ajustes, también por uno propio como SearXNG.")}
         </p>
       </div>
       <fieldset className="grid gap-2 sm:grid-cols-2">
-        <legend className="sr-only">Buscador</legend>
+        <legend className="sr-only">{tr("Buscador")}</legend>
         {ENGINES.map((engine) => (
           <label
             key={engine.id}
@@ -33,7 +34,7 @@ export function EngineSetup() {
         className="justify-self-start rounded-md bg-accent2 px-5 py-2 font-semibold text-[#1f2a25] hover:brightness-95"
         onClick={() => window.browser.run({ type: 'setEngine', id: choice, custom: '' })}
       >
-        Continuar
+        {tr("Continuar")}
       </button>
     </div>
   )

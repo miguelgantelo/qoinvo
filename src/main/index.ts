@@ -24,6 +24,7 @@ import type { InspectRequest } from '../shared/inspect'
 import { openStore } from './store'
 import { Tabs, type TabHistory } from './tabs'
 import { fieldMenu, pageMenu } from './pageMenu'
+import { getLanguage, isLanguage, languageFor, setLanguage, tr } from '../shared/i18n'
 import { Vault } from './vault'
 import { cleanProfileName, profileFromArgs } from '../shared/profiles'
 import { READER_SCRIPT } from '../shared/reader'
@@ -65,6 +66,9 @@ app.whenReady().then(async () => {
   const store = openStore(join(app.getPath('userData'), 'devbrowser.db'))
   let home = store.get('home', 'about:blank')
   nativeTheme.themeSource = store.get<Theme>('theme', 'system')
+  // Tests keep Spanish unless they ask otherwise, so their selectors stay stable.
+  const savedLanguage = store.get<string | null>('language', null)
+  setLanguage(isLanguage(savedLanguage) ? savedLanguage : process.env['DEVBROWSER_USER_DATA'] && !process.env['QOINVO_LANG'] ? 'es' : languageFor(app.getLocale()))
   // Only these permissions are ever asked about (and remembered per origin); everything else is denied.
   const ASKABLE: Record<string, string> = {
     geolocation: 'tu ubicación',
@@ -82,11 +86,11 @@ app.whenReady().then(async () => {
     void dialog
       .showMessageBox(window, {
         type: 'question',
-        buttons: ['Permitir', 'Bloquear'],
+        buttons: [tr('Permitir'), tr('Bloquear')],
         defaultId: 1,
         cancelId: 1,
-        message: `${new URL(details.requestingUrl).host} quiere ${what}`,
-        checkboxLabel: 'Recordar mi decisión',
+        message: tr('{host} quiere {what}', { host: new URL(details.requestingUrl).host, what: tr(what) }),
+        checkboxLabel: tr('Recordar mi decisión'),
         detail: wc.getURL()
       })
       .then(({ response, checkboxChecked }) => {
@@ -194,6 +198,7 @@ app.whenReady().then(async () => {
     tabs: tabs.snapshot(),
     activeId: tabs.activeId,
     theme: nativeTheme.themeSource,
+    language: getLanguage(),
     home,
     engine,
     customEngine,
@@ -262,6 +267,12 @@ app.whenReady().then(async () => {
         colors = { accent: command.colors.accent, highlight: command.colors.highlight }
         store.set('colors', colors)
         return publish()
+      case 'language':
+        if (!isLanguage(command.language)) return
+        setLanguage(command.language)
+        store.set('language', command.language)
+        buildMenu()
+        return publish()
       case 'theme':
         if (!['system', 'light', 'dark'].includes(command.theme)) return
         nativeTheme.themeSource = command.theme
@@ -316,26 +327,26 @@ app.whenReady().then(async () => {
         const muted = info?.muted
         const id = command.id
         return Menu.buildFromTemplate([
-          { label: 'Duplicar pestaña', click: () => run({ type: 'duplicate', id }) },
-          { label: pinned ? 'Desfijar pestaña' : 'Fijar pestaña', click: () => run({ type: 'pin', id }) },
-          { label: muted ? 'Activar sonido' : 'Silenciar pestaña', click: () => run({ type: 'mute', id }) },
+          { label: tr('Duplicar pestaña'), click: () => run({ type: 'duplicate', id }) },
+          { label: pinned ? tr('Desfijar pestaña') : tr('Fijar pestaña'), click: () => run({ type: 'pin', id }) },
+          { label: muted ? tr('Activar sonido') : tr('Silenciar pestaña'), click: () => run({ type: 'mute', id }) },
           {
-            label: 'Grupo',
+            label: tr('Grupo'),
             submenu: [
               ...Object.entries(TAB_GROUPS).map(([key, { name }]) => ({
-                label: name,
+                label: tr(name),
                 type: 'radio' as const,
                 checked: info?.group === key,
                 click: () => run({ type: 'group', id, group: key })
               })),
               { type: 'separator' as const },
-              { label: 'Sin grupo', click: () => run({ type: 'group', id, group: '' }) }
+              { label: tr('Sin grupo'), click: () => run({ type: 'group', id, group: '' }) }
             ]
           },
           { type: 'separator' },
-          { label: 'Cerrar pestañas a la derecha', click: () => run({ type: 'closeRight', id }) },
-          { label: 'Cerrar las demás', click: () => run({ type: 'closeOthers', id }) },
-          { label: 'Cerrar pestaña', click: () => run({ type: 'close', id }) }
+          { label: tr('Cerrar pestañas a la derecha'), click: () => run({ type: 'closeRight', id }) },
+          { label: tr('Cerrar las demás'), click: () => run({ type: 'closeOthers', id }) },
+          { label: tr('Cerrar pestaña'), click: () => run({ type: 'close', id }) }
         ]).popup()
       }
       case 'clearData':
@@ -401,7 +412,7 @@ app.whenReady().then(async () => {
   const ai = new Ai(store)
   app.on('will-quit', () => projects.stop())
   const page = () => {
-    if (!tabs.contents || tabs.contents.getURL() === 'about:blank') throw new Error('Abre una página primero')
+    if (!tabs.contents || tabs.contents.getURL() === 'about:blank') throw new Error(tr('Abre una página primero'))
     return tabs.contents
   }
   const handlers: Handlers = {
@@ -481,7 +492,7 @@ app.whenReady().then(async () => {
     }),
     openProfile: (name) => {
       const clean = cleanProfileName(String(name))
-      if (!clean) throw new Error('Usa solo letras, números, guiones y guiones bajos (máximo 32)')
+      if (!clean) throw new Error(tr('Usa solo letras, números, guiones y guiones bajos (máximo 32)'))
       const args = [...(app.isPackaged ? [] : [app.getAppPath()]), `--profile=${clean}`]
       spawn(process.execPath, args, { detached: true, stdio: 'ignore' }).unref()
     },
@@ -533,12 +544,12 @@ app.whenReady().then(async () => {
         signal: AbortSignal.timeout(10_000)
       })
       if (response.status === 404) return parseRelease(null, app.getVersion(), page)
-      if (!response.ok) throw new Error(`GitHub respondió ${response.status}`)
+      if (!response.ok) throw new Error(tr('GitHub respondió {status}', { status: response.status }))
       return parseRelease(await response.json(), app.getVersion(), page)
     }
   }
   ipcMain.handle('call', (e, method: string, args: unknown[]) => {
-    if (!fromUI(e.sender) || !Object.hasOwn(handlers, method)) throw new Error('No permitido')
+    if (!fromUI(e.sender) || !Object.hasOwn(handlers, method)) throw new Error(tr('No permitido'))
     return (handlers[method as keyof Handlers] as (...a: unknown[]) => unknown)(...args)
   })
   const menu = (action: MenuAction) => () => {
@@ -553,15 +564,16 @@ app.whenReady().then(async () => {
   }
 
   const item = (label: string, accelerator: string, click: () => void): MenuItemConstructorOptions => ({
-    label,
+    label: tr(label),
     accelerator,
     click
   })
   // Menu accelerators work even while a web page has keyboard focus.
-  Menu.setApplicationMenu(
+  const buildMenu = (): void =>
+    Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       {
-        label: 'Navegador',
+        label: tr('Navegador'),
         submenu: [
           item('Nueva pestaña', 'CmdOrCtrl+T', newTab),
           item('Nueva pestaña privada', 'CmdOrCtrl+Shift+N', () => run({ type: 'newPrivate' })),
@@ -578,7 +590,7 @@ app.whenReady().then(async () => {
           item('Copiar dirección de la página', 'CmdOrCtrl+Shift+L', () => run({ type: 'copyUrl' })),
           item('Guardar página como…', 'CmdOrCtrl+S', () => run({ type: 'savePage' })),
           item('Ver código fuente', 'CmdOrCtrl+U', () => run({ type: 'viewSource' })),
-          { role: 'togglefullscreen', label: 'Pantalla completa' },
+          { role: 'togglefullscreen', label: tr('Pantalla completa') },
           item('Pestaña siguiente', 'Ctrl+Tab', () => tabs.cycle(1)),
           item('Pestaña anterior', 'Ctrl+Shift+Tab', () => tabs.cycle(-1)),
           item('Ir a la barra de direcciones', 'CmdOrCtrl+L', focusAddress),
@@ -593,12 +605,13 @@ app.whenReady().then(async () => {
           item('Acercar', 'CmdOrCtrl+Plus', () => zoom('zoom-in', 0.5)),
           item('Alejar', 'CmdOrCtrl+-', () => zoom('zoom-out', -0.5)),
           item('Tamaño real', 'CmdOrCtrl+0', () => zoom('zoom-reset', 0)),
-          { role: 'quit', label: 'Salir' }
+          { role: 'quit', label: tr('Salir') }
         ]
       },
-      { role: 'editMenu', label: 'Editar' }
+      { role: 'editMenu', label: tr('Editar') }
     ])
   )
+  buildMenu()
 
   // Before any page loads, so content scripts apply to restored tabs.
   await extensions.loadAll()

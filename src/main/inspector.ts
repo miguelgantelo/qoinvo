@@ -2,6 +2,7 @@ import type { WebContents } from 'electron'
 import type { SheetSource } from '../shared/services'
 import { loadCssMap, type CssMap } from './sourcemap'
 import { cascade, toTree, type CdpMatched, type Details, type InspectEvent, type InspectRequest, type TreeNode } from '../shared/inspect'
+import { tr } from '../shared/i18n'
 
 const HIGHLIGHT = {
   showInfo: true,
@@ -122,7 +123,7 @@ export class Inspector {
   }
 
   private async send(method: string, params?: object): Promise<any> {
-    if (!this.target || this.target.isDestroyed()) throw new Error('No hay ninguna página en inspección')
+    if (!this.target || this.target.isDestroyed()) throw new Error(tr('No hay ninguna página en inspección'))
     return this.target.debugger.sendCommand(method, params)
   }
 
@@ -166,7 +167,7 @@ export class Inspector {
 
   private async source(id: string): Promise<SheetSource> {
     const sheet = this.sheets.get(id)
-    if (!sheet) throw new Error('La hoja de estilos ya no existe; actualiza el inspector')
+    if (!sheet) throw new Error(tr('La hoja de estilos ya no existe; actualiza el inspector'))
     let viteFile = ''
     if (sheet.owner) {
       const { node } = await this.send('DOM.describeNode', { backendNodeId: sheet.owner })

@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { safeStorage } from 'electron'
 import type { AiSettings } from '../shared/services'
 import type { Store } from './store'
+import { tr } from '../shared/i18n'
 
 type Config = Omit<AiSettings, 'hasKey'>
 
@@ -34,7 +35,7 @@ export class Ai {
   save(config: Config, key: string): AiSettings {
     const provider = config.provider === 'openai' ? 'openai' : 'anthropic'
     const baseUrl = String(config.baseUrl).trim().replace(/\/+$/, '')
-    if (baseUrl && !isSafe(baseUrl)) throw new Error('La URL base debe usar https, o http en localhost')
+    if (baseUrl && !isSafe(baseUrl)) throw new Error(tr('La URL base debe usar https, o http en localhost'))
     const previous = this.config()
     // A saved key must never be sent to a different destination.
     if (previous.provider !== provider || previous.baseUrl !== baseUrl) this.setKey('')
@@ -64,16 +65,16 @@ export class Ai {
   async ask(prompt: string): Promise<string> {
     const { provider, model, baseUrl } = this.config()
     const apiKey = this.key()
-    if (!model) throw new Error('Elige un modelo primero')
+    if (!model) throw new Error(tr('Elige un modelo primero'))
 
     if (provider === 'anthropic') {
-      if (!apiKey) throw new Error('Añade primero tu clave de API')
+      if (!apiKey) throw new Error(tr('Añade primero tu clave de API'))
       const client = new Anthropic({ apiKey, ...(baseUrl && { baseURL: baseUrl }) })
       const message = await client.messages.create({ model, max_tokens: 16_000, system: SYSTEM, messages: [{ role: 'user', content: prompt }] })
       return message.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n')
     }
 
-    if (!baseUrl) throw new Error('Indica la URL base de tu servidor compatible con OpenAI')
+    if (!baseUrl) throw new Error(tr('Indica la URL base de tu servidor compatible con OpenAI'))
     const response = await fetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
       redirect: 'error',
@@ -81,10 +82,10 @@ export class Ai {
       headers: { 'content-type': 'application/json', ...(apiKey && { authorization: `Bearer ${apiKey}` }) },
       body: JSON.stringify({ model, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: prompt }] })
     })
-    if (!response.ok) throw new Error(`El proveedor respondió ${response.status}`)
+    if (!response.ok) throw new Error(tr('El proveedor respondió {status}', { status: response.status }))
     const data = (await response.json()) as { choices?: { message?: { content?: string } }[] }
     const text = data.choices?.[0]?.message?.content
-    if (!text) throw new Error('El proveedor no devolvió texto')
+    if (!text) throw new Error(tr('El proveedor no devolvió texto'))
     return text
   }
 }

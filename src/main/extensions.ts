@@ -5,6 +5,7 @@ import { basename, join } from 'node:path'
 import type { Session } from 'electron'
 import type { ExtensionInfo } from '../shared/services'
 import type { Store } from './store'
+import { tr } from '../shared/i18n'
 
 // ponytail: Linux locations only; add macOS/Windows paths when those builds exist.
 const BROWSERS = process.env['DEVBROWSER_CHROME_DIR']
@@ -78,12 +79,12 @@ export class Extensions {
   async import(id: string): Promise<void> {
     // The UI only sends an id: paths never come from the renderer.
     const dir = this.sources().findLast(([found]) => found === id)?.[1]
-    if (!dir) throw new Error('Extensión no encontrada')
+    if (!dir) throw new Error(tr('Extensión no encontrada'))
     await this.copy(id, dir)
   }
 
   async addFolder(dir: string): Promise<void> {
-    if (!existsSync(join(dir, 'manifest.json'))) throw new Error('Esa carpeta no tiene manifest.json')
+    if (!existsSync(join(dir, 'manifest.json'))) throw new Error(tr('Esa carpeta no tiene manifest.json'))
     await this.copy(createHash('sha256').update(dir).digest('hex').slice(0, 32), dir)
   }
 
@@ -100,7 +101,7 @@ export class Extensions {
   pageUrl(key: string): string {
     const id = this.loaded.get(key)
     const page = id ? describe(key, join(this.root, key)).page : ''
-    if (!page) throw new Error('Esta extensión no tiene página que abrir')
+    if (!page) throw new Error(tr('Esta extensión no tiene página que abrir'))
     return `chrome-extension://${id}/${page.replace(/^\//, '')}`
   }
 

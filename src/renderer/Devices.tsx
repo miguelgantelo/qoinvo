@@ -3,6 +3,7 @@ import { Camera, Maximize2, Monitor, RotateCw, Smartphone, Tablet, X } from 'luc
 import { errorText, services } from '../shared/services'
 import { framed, INNER_RADIUS, OUTER_RADIUS, SHAPES } from './frame'
 import { BEZEL, BUILTIN_PRESETS, MARKET_PRESETS,clamp, createDevice, fitZoom, kindOf, rotate, safeArea, type Cutout, type Device, type Preset, type Workspace } from '../shared/workspace'
+import { tr } from '../shared/i18n'
 
 const ICONS = { phone: Smartphone, tablet: Tablet, screen: Monitor }
 
@@ -106,12 +107,12 @@ export function DeviceWorkspace({ workspace, change, url, selectedId, onSelect, 
   const [status, setStatus] = useState('')
   // ponytail: no full-page shot here, CDP tiles pages under device emulation (tabs still have it in the debug panel)
   const shoot = (device: Device) => {
-    setStatus('Capturando…')
+    setStatus(tr('Capturando…'))
     const save = async () => {
       const shot = await services.capture(device.id, false)
       const name = `${device.name.replace(/[^\p{L}\p{N}]+/gu, '-')}.png`
       const saved = await services.saveFile(name, await framed(shot, device), true)
-      setStatus(saved ? 'Captura guardada' : '')
+      setStatus(saved ? tr('Captura guardada') : '')
     }
     void save().catch((reason) => setStatus(errorText(reason)))
   }
@@ -121,7 +122,7 @@ export function DeviceWorkspace({ workspace, change, url, selectedId, onSelect, 
   return (
     <div className="flex h-full flex-col">
       <div className="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-3 py-2">
-        <div role="group" aria-label="Elegir dispositivo" className="flex flex-wrap gap-1 rounded-lg bg-chrome p-1">
+        <div role="group" aria-label={tr("Elegir dispositivo")} className="flex flex-wrap gap-1 rounded-lg bg-chrome p-1">
           {workspace.devices.map((device) => {
             const Icon = ICONS[kindOf(device)]
             return (
@@ -142,32 +143,32 @@ export function DeviceWorkspace({ workspace, change, url, selectedId, onSelect, 
                 >
                   <Icon size={15} /> {device.name}
                 </button>
-                <button type="button" aria-label={`Quitar ${device.name}`} className="grid size-5 place-items-center rounded hover:bg-line" onClick={() => remove(device.id)}>
+                <button type="button" aria-label={tr('Quitar {name}', { name: device.name })} className="grid size-5 place-items-center rounded hover:bg-line" onClick={() => remove(device.id)}>
                   <X size={12} />
                 </button>
               </div>
             )
           })}
           <button type="button" aria-pressed={workspace.compare} onClick={() => change((w) => ({ ...w, compare: true }))} className="rounded-md px-2.5 py-1 hover:bg-line aria-pressed:bg-surface aria-pressed:text-accent aria-pressed:shadow-sm">
-            Comparar todos
+            {tr("Comparar todos")}
           </button>
         </div>
         <select
-          aria-label="Añadir dispositivo"
+          aria-label={tr("Añadir dispositivo")}
           value=""
           onChange={(e) => add(presets[Number(e.target.value)]!)}
           className="h-7 rounded-md border border-line bg-chrome px-2"
         >
           <option value="" disabled>
-            Añadir dispositivo…
+            {tr("Añadir dispositivo…")}
           </option>
           {groups.map(
             (g) =>
               g.presets.length > 0 && (
-                <optgroup key={g.group} label={g.group}>
+                <optgroup key={g.group} label={tr(g.group)}>
                   {g.presets.map((p) => (
                     <option key={presets.indexOf(p)} value={presets.indexOf(p)}>
-                      {p.name} · {p.width}×{p.height} @{p.dpr}x
+                      {tr(p.name)} · {p.width}×{p.height} @{p.dpr}x
                     </option>
                   ))}
                 </optgroup>
@@ -176,19 +177,19 @@ export function DeviceWorkspace({ workspace, change, url, selectedId, onSelect, 
         </select>
         <label className="flex items-center gap-1">
           <input type="checkbox" checked={workspace.safeAreas} onChange={(e) => change((w) => ({ ...w, safeAreas: e.target.checked }))} />
-          Isla y zonas seguras
+          {tr("Isla y zonas seguras")}
         </label>
         {selected && url !== 'about:blank' && (
           <div className="flex items-center gap-1">
-            <button type="button" className="flex items-center gap-1.5 rounded-md border border-line px-2 py-0.5 hover:bg-line" title={`Imagen de ${selected.name} con su marco`} onClick={() => shoot(selected)}>
-              <Camera size={14} /> Foto con marco
+            <button type="button" className="flex items-center gap-1.5 rounded-md border border-line px-2 py-0.5 hover:bg-line" title={tr('Imagen de {name} con su marco', { name: selected.name })} onClick={() => shoot(selected)}>
+              <Camera size={14} /> {tr('Foto con marco')}
             </button>
             <span role="status" className="text-muted">{status}</span>
           </div>
         )}
         <fieldset className={`items-center gap-3 ${workspace.compare ? 'flex' : 'hidden'}`}>
-          <legend className="sr-only">Sincronizar</legend>
-          <span className="text-muted">Sincronizar</span>
+          <legend className="sr-only">{tr("Sincronizar")}</legend>
+          <span className="text-muted">{tr("Sincronizar")}</span>
           {(['navigation', 'scroll', 'input'] as const).map((key) => (
             <label key={key} className="flex items-center gap-1">
               <input
@@ -202,17 +203,17 @@ export function DeviceWorkspace({ workspace, change, url, selectedId, onSelect, 
         </fieldset>
         <label className="ml-auto flex items-center gap-2">
           <span className="text-muted">Zoom {Math.round(zoom * 100)}%</span>
-          <input type="range" aria-label="Zoom" min={0.1} max={2} step={0.05} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} />
+          <input type="range" aria-label={tr("Zoom")} min={0.1} max={2} step={0.05} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} />
         </label>
-        <button type="button" className="rounded-md border border-line px-2 py-0.5 hover:bg-line" title="Ctrl + 0" onClick={fitAll}>
-          Ajustar
+        <button type="button" className="rounded-md border border-line px-2 py-0.5 hover:bg-line" title={tr("Ctrl + 0")} onClick={fitAll}>
+          {tr("Ajustar")}
         </button>
       </div>
 
       <div className="flex min-h-0 flex-1">
         <div
           ref={canvas}
-          aria-label="Lienzo de dispositivos"
+          aria-label={tr("Lienzo de dispositivos")}
           className="relative min-w-0 flex-1 cursor-grab overflow-hidden bg-chrome"
           onPointerDown={(e) => {
             if (e.target !== e.currentTarget || focused) return
@@ -224,7 +225,7 @@ export function DeviceWorkspace({ workspace, change, url, selectedId, onSelect, 
             else change((w) => ({ ...w, pan: { x: w.pan.x - e.deltaX, y: w.pan.y - e.deltaY } }))
           }}
         >
-          {url === 'about:blank' && <p className="p-6 text-muted">Escribe una dirección arriba para verla en los dispositivos.</p>}
+          {url === 'about:blank' && <p className="p-6 text-muted">{tr("Escribe una dirección arriba para verla en los dispositivos.")}</p>}
           {url !== 'about:blank' &&
             workspace.devices.map((device) => (
               <Frame
@@ -309,8 +310,8 @@ function Frame({ device, url, zoom, position, hidden, focused, selected, safeAre
           // Only while comparing: going back to all devices is the "Compare all" button.
           <button
             type="button"
-            aria-label={`Enfocar ${device.name}`}
-            title="Ver solo este dispositivo"
+            aria-label={tr('Enfocar {name}', { name: device.name })}
+            title={tr("Ver solo este dispositivo")}
             className="grid size-5 place-items-center rounded hover:bg-line"
             onClick={() => change((w) => ({ ...w, compare: false, focusedId: device.id }))}
           >
@@ -349,7 +350,7 @@ function Frame({ device, url, zoom, position, hidden, focused, selected, safeAre
         </div>
       </div>
       {!focused && (
-        <div role="separator" aria-label={`Redimensionar ${device.name}`} onPointerDown={resize} className="absolute -right-2 -bottom-2 size-4 cursor-nwse-resize rounded-sm border-r-2 border-b-2 border-accent" />
+        <div role="separator" aria-label={tr('Redimensionar {name}', { name: device.name })} onPointerDown={resize} className="absolute -right-2 -bottom-2 size-4 cursor-nwse-resize rounded-sm border-r-2 border-b-2 border-accent" />
       )}
     </section>
   )
@@ -385,41 +386,41 @@ function Inspector({ device, change }: { device: Device; change: Change }) {
   )
 
   return (
-    <aside aria-label="Ajustes del dispositivo" className="grid w-56 shrink-0 content-start gap-3 overflow-auto border-l border-line p-3">
+    <aside aria-label={tr("Ajustes del dispositivo")} className="grid w-56 shrink-0 content-start gap-3 overflow-auto border-l border-line p-3">
       <label className="grid gap-1">
-        Nombre
+        {tr("Nombre")}
         <input value={device.name} onChange={(e) => set({ name: e.target.value })} className={field} />
       </label>
       <div className="grid grid-cols-2 gap-2">
-        {number('Ancho', 'width', 200, 4000)}
-        {number('Alto', 'height', 200, 4000)}
+        {number(tr('Ancho'), 'width', 200, 4000)}
+        {number(tr('Alto'), 'height', 200, 4000)}
       </div>
-      {number('Densidad de píxel', 'dpr', 0.5, 4)}
+      {number(tr('Densidad de píxel'), 'dpr', 0.5, 4)}
       <button type="button" className="flex items-center justify-center gap-2 rounded-md border border-line py-1 hover:bg-line" onClick={() => patchDevice(change, device.id, rotate)}>
-        <RotateCw size={13} /> Girar
+        <RotateCw size={13} /> {tr('Girar')}
       </button>
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={device.mobile} onChange={(e) => set({ mobile: e.target.checked })} />
-        Vista móvil y táctil
+        {tr("Vista móvil y táctil")}
       </label>
       <label className="grid gap-1">
-        Esquema de color
+        {tr("Esquema de color")}
         <select value={device.scheme} onChange={(e) => set({ scheme: e.target.value as Device['scheme'] })} className={field}>
-          <option value="system">El de la app</option>
-          <option value="light">Claro</option>
-          <option value="dark">Oscuro</option>
+          <option value="system">{tr("El de la app")}</option>
+          <option value="light">{tr("Claro")}</option>
+          <option value="dark">{tr("Oscuro")}</option>
         </select>
       </label>
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={device.reducedMotion} onChange={(e) => set({ reducedMotion: e.target.checked })} />
-        Movimiento reducido
+        {tr("Movimiento reducido")}
       </label>
       <label className="grid gap-1">
-        Red
+        {tr("Red")}
         <select value={device.network} onChange={(e) => set({ network: e.target.value as Device['network'] })} className={field}>
-          <option value="online">Sin límite</option>
-          <option value="slow">Lenta (tipo 3G)</option>
-          <option value="offline">Sin conexión</option>
+          <option value="online">{tr("Sin límite")}</option>
+          <option value="slow">{tr("Lenta (tipo 3G)")}</option>
+          <option value="offline">{tr("Sin conexión")}</option>
         </select>
       </label>
       <button
@@ -430,9 +431,9 @@ function Inspector({ device, change }: { device: Device; change: Change }) {
           change((w) => ({ ...w, presets: [...w.presets.filter((p) => p.name !== name), { name, width, height, dpr, mobile, cutout }] }))
         }}
       >
-        Guardar medida
+        {tr("Guardar medida")}
       </button>
-      <p className="text-muted">La emulación usa Chromium: no reproduce Safari ni el hardware del dispositivo.</p>
+      <p className="text-muted">{tr("La emulación usa Chromium: no reproduce Safari ni el hardware del dispositivo.")}</p>
     </aside>
   )
 }

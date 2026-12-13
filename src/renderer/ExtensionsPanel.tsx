@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useResize } from './useResize'
 import { errorText, services, type ExtensionInfo } from '../shared/services'
+import { tr } from '../shared/i18n'
 
 const BUTTON = 'rounded-md border border-line px-2.5 py-1 hover:bg-line'
 
@@ -25,11 +26,10 @@ export function ExtensionsPanel() {
   return (
     <div className="relative flex shrink-0" style={{ width }}>
       {handle}
-    <aside aria-label="Panel de extensiones" className="flex w-full flex-col gap-3 overflow-auto border-l border-line p-3">
-      <h2 className="text-base font-semibold">Extensiones</h2>
+    <aside aria-label={tr("Panel de extensiones")} className="flex w-full flex-col gap-3 overflow-auto border-l border-line p-3">
+      <h2 className="text-base font-semibold">{tr("Extensiones")}</h2>
       <p className="text-muted">
-        Una extensión puede leer y cambiar las páginas que visitas: añade solo las de confianza. Aquí funciona solo parte de la API de
-        extensiones de Chrome, así que algunas no irán.
+        {tr('Una extensión puede leer y cambiar las páginas que visitas: añade solo las de confianza. Aquí funciona solo parte de la API de extensiones de Chrome, así que algunas no irán.')}
       </p>
       {error && <p role="alert" className="text-red-600 select-text">{error}</p>}
 
@@ -37,28 +37,28 @@ export function ExtensionsPanel() {
         <Card key={extension.key} extension={extension}>
           {extension.openable && (
             <button type="button" className={BUTTON} onClick={() => act(() => services.openExtension(extension.key))}>
-              Abrir
+              {tr("Abrir")}
             </button>
           )}
           <button type="button" className={BUTTON} onClick={() => act(() => services.removeExtension(extension.key))}>
-            Quitar
+            {tr("Quitar")}
           </button>
         </Card>
       ))}
       <button type="button" className={BUTTON} onClick={() => act(() => services.addExtensionFolder())}>
-        Añadir desde carpeta…
+        {tr("Añadir desde carpeta…")}
       </button>
 
-      <h3 className="mt-2 font-semibold">Instaladas en tu Chrome</h3>
-      {available.length === 0 && <p className="text-muted">No hay más que importar.</p>}
+      <h3 className="mt-2 font-semibold">{tr("Instaladas en tu Chrome")}</h3>
+      {available.length === 0 && <p className="text-muted">{tr("No hay más que importar.")}</p>}
       {available.map((extension) => (
         <Card key={extension.key} extension={extension}>
           <button type="button" className={BUTTON} onClick={() => act(() => services.importExtension(extension.key))}>
-            Añadir
+            {tr("Añadir")}
           </button>
         </Card>
       ))}
-      <p className="text-muted">Recarga las páginas abiertas después de añadir o quitar. No se copian tus datos ni ajustes de Chrome.</p>
+      <p className="text-muted">{tr("Recarga las páginas abiertas después de añadir o quitar. No se copian tus datos ni ajustes de Chrome.")}</p>
     </aside>
     </div>
   )

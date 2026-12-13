@@ -3,6 +3,7 @@ import { Trash2, X } from 'lucide-react'
 import type { Bookmark, Download } from '../shared/ipc'
 import { services } from '../shared/services'
 import { useEffect } from 'react'
+import { tr } from '../shared/i18n'
 
 export type LibraryView = 'history' | 'bookmarks' | 'downloads'
 const TITLES: Record<LibraryView, string> = { history: 'Historial', bookmarks: 'Marcadores', downloads: 'Descargas' }
@@ -31,23 +32,23 @@ export function Library({ view, onView, bookmarks, downloads, onClose }: Props) 
       ? visits.filter((v) => match(v.title + v.url)).map((v) => ({ key: v.url, title: v.title, hint: v.url, open: v.url, remove: () => { run({ type: 'removeHistory', url: v.url }); setVisits((all) => all.filter((x) => x.url !== v.url)) } }))
       : view === 'bookmarks'
         ? bookmarks.filter((b) => match(b.title + b.url)).map((b) => ({ key: b.url, title: b.title, hint: b.url, open: b.url, remove: () => run({ type: 'removeBookmark', url: b.url }) }))
-        : downloads.filter((d) => match(d.name)).map((d) => ({ key: String(d.id), title: d.name, hint: d.state === 'progressing' ? `${d.percent}%` : STATES[d.state], open: '', remove: () => d.state === 'completed' && run({ type: 'showDownload', id: d.id }) }))
+        : downloads.filter((d) => match(d.name)).map((d) => ({ key: String(d.id), title: d.name, hint: d.state === 'progressing' ? `${d.percent}%` : tr(STATES[d.state]), open: '', remove: () => d.state === 'completed' && run({ type: 'showDownload', id: d.id }) }))
 
   return (
-    <aside aria-label="Biblioteca" className="flex w-80 shrink-0 flex-col border-l border-line bg-surface">
+    <aside aria-label={tr("Biblioteca")} className="flex w-80 shrink-0 flex-col border-l border-line bg-surface">
       <div className="flex items-center gap-1 border-b border-line p-2">
         {(Object.keys(TITLES) as LibraryView[]).map((name) => (
           <button key={name} type="button" aria-pressed={view === name} onClick={() => onView(name)} className="rounded-md px-2 py-1 hover:bg-line aria-pressed:bg-accent/15 aria-pressed:text-accent">
-            {TITLES[name]}
+            {tr(TITLES[name])}
           </button>
         ))}
-        <button type="button" aria-label="Cerrar biblioteca" onClick={onClose} className="ml-auto grid size-7 place-items-center rounded-md hover:bg-line">
+        <button type="button" aria-label={tr("Cerrar biblioteca")} onClick={onClose} className="ml-auto grid size-7 place-items-center rounded-md hover:bg-line">
           <X size={14} />
         </button>
       </div>
-      <input aria-label="Filtrar" placeholder="Filtrar" value={query} onChange={(e) => setQuery(e.target.value)} className="m-2 h-8 rounded-md border border-line bg-chrome px-2 select-text" />
+      <input aria-label={tr("Filtrar")} placeholder={tr("Filtrar")} value={query} onChange={(e) => setQuery(e.target.value)} className="m-2 h-8 rounded-md border border-line bg-chrome px-2 select-text" />
       <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-        {rows.length === 0 && <li className="p-2 text-muted">Nada que mostrar.</li>}
+        {rows.length === 0 && <li className="p-2 text-muted">{tr("Nada que mostrar.")}</li>}
         {rows.map((row) => (
           <li key={row.key} className="group flex items-center gap-1 rounded-md hover:bg-line">
             <button type="button" disabled={!row.open && view !== 'downloads'} title={row.hint} onClick={() => (row.open ? run({ type: 'navigate', input: row.open }) : row.remove())} className="min-w-0 flex-1 px-2 py-1 text-left">
@@ -55,7 +56,7 @@ export function Library({ view, onView, bookmarks, downloads, onClose }: Props) 
               <span className="block truncate text-muted">{row.hint}</span>
             </button>
             {view !== 'downloads' && (
-              <button type="button" aria-label={`Quitar ${row.title}`} onClick={row.remove} className="mr-1 grid size-6 place-items-center rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100">
+              <button type="button" aria-label={tr('Quitar {name}', { name: row.title })} onClick={row.remove} className="mr-1 grid size-6 place-items-center rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100">
                 <Trash2 size={13} />
               </button>
             )}
@@ -64,7 +65,7 @@ export function Library({ view, onView, bookmarks, downloads, onClose }: Props) 
       </ul>
       {view === 'history' && (
         <button type="button" onClick={() => { run({ type: 'clearHistory' }); setVisits([]) }} className="m-2 rounded-md border border-line px-3 py-1.5 hover:bg-line">
-          Borrar todo el historial
+          {tr("Borrar todo el historial")}
         </button>
       )}
     </aside>

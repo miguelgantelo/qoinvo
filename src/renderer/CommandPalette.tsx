@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { tr } from '../shared/i18n'
 
 export interface PaletteCommand {
   label: string
@@ -16,11 +17,11 @@ export function CommandPalette({ commands, onClose }: { commands: PaletteCommand
   }
 
   return (
-    <div role="dialog" aria-label="Paleta de órdenes" className="mx-auto grid max-w-md gap-1 p-6">
+    <div role="dialog" aria-label={tr("Paleta de órdenes")} className="mx-auto grid max-w-md gap-1 p-6">
       <input
         autoFocus
-        aria-label="Orden"
-        placeholder="Escribe una orden"
+        aria-label={tr("Orden")}
+        placeholder={tr("Escribe una orden")}
         value={query}
         onChange={(e) => {
           setQuery(e.target.value)

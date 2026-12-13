@@ -1,4 +1,5 @@
 import postcss, { type Rule } from 'postcss'
+import { tr } from './i18n'
 
 export interface CssEdit {
   selector: string
@@ -35,12 +36,12 @@ export function editCss(css: string, edit: CssEdit, cssModule = false): string {
   root.walkRules((rule) => {
     if (normalize(rule.selector) === selector && normalize(mediaOf(rule)) === normalize(edit.media)) matches.push(rule)
   })
-  if (matches.length === 0) throw new Error(`No se encontró la regla "${selector}" en el archivo`)
-  if (matches.length > 1) throw new Error(`${matches.length} reglas coinciden con "${selector}"; no se adivina cuál`)
+  if (matches.length === 0) throw new Error(tr('No se encontró la regla "{selector}" en el archivo', { selector }))
+  if (matches.length > 1) throw new Error(tr('{n} reglas coinciden con "{selector}"; no se adivina cuál', { n: matches.length, selector }))
 
   const rule = matches[0]!
   for (const [property, value] of edit.changes) {
-    if (!/^-{0,2}[a-z][\w-]*$/i.test(property) || /[{};]/.test(value)) throw new Error(`Declaración no válida ${property}: ${value}`)
+    if (!/^-{0,2}[a-z][\w-]*$/i.test(property) || /[{};]/.test(value)) throw new Error(tr('Declaración no válida {property}: {value}', { property, value }))
     const existing = rule.nodes.filter((n) => n.type === 'decl' && n.prop === property).at(-1)
     if (existing?.type === 'decl') existing.value = value
     else {
@@ -74,6 +75,6 @@ export function parseProposals(reply: string): Proposal[] {
 
 export function replaceOnce(content: string, search: string, replace: string): string {
   const count = search ? content.split(search).length - 1 : 0
-  if (count !== 1) throw new Error(`El texto buscado aparece ${count} veces; debe aparecer exactamente una`)
+  if (count !== 1) throw new Error(tr('El texto buscado aparece {count} veces; debe aparecer exactamente una', { count }))
   return content.replace(search, () => replace)
 }

@@ -1,5 +1,6 @@
 import { WebContentsView, session, type BrowserWindow, type WebContents } from 'electron'
 import { TAB_GROUPS, type Bounds, type Tab } from '../shared/ipc'
+import { tr } from '../shared/i18n'
 import { DEFAULT_SEARCH, toURL } from '../shared/url'
 
 interface Entry {
@@ -197,7 +198,7 @@ export class Tabs {
         audible: contents.isCurrentlyAudible(),
         muted: contents.audioMuted,
         error,
-        title: url === 'about:blank' ? (isPrivate ? 'Pestaña privada' : 'Nueva pestaña') : contents.getTitle() || url,
+        title: url === 'about:blank' ? (isPrivate ? tr('Pestaña privada') : tr('Nueva pestaña')) : contents.getTitle() || url,
         loading: contents.isLoading(),
         canGoBack: contents.navigationHistory.canGoBack(),
         canGoForward: contents.navigationHistory.canGoForward()
@@ -254,7 +255,7 @@ export class Tabs {
     contents.on('media-paused', changed)
     contents.on('page-favicon-updated', (_e, icons) => void this.loadFavicon(entry, contents, icons))
     contents.on('render-process-gone', (_e, details) => {
-      if (details.reason !== 'clean-exit') this.update(entry, { error: `La pestaña se cerró inesperadamente (${details.reason}). Recárgala para reintentar.` })
+      if (details.reason !== 'clean-exit') this.update(entry, { error: tr('La pestaña se cerró inesperadamente ({reason}). Recárgala para reintentar.', { reason: details.reason }) })
     })
     contents.on('did-navigate', (_e, url) => this.update(entry, { url, error: undefined, favicon: undefined }))
     contents.on('did-navigate-in-page', (_e, url, isMainFrame) => {

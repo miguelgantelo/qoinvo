@@ -4,6 +4,7 @@ import { useResize } from './useResize'
 import { CpuProfile, Debugger, EmulationPanel, Mocks, Repl, Storage } from './DevTools'
 import { toCurl, toFetch } from '../shared/devtools'
 import { errorText, services, type ConsoleEntry, type Issue, type NetworkEntry, type Performance, type WidthReport } from '../shared/services'
+import { tr } from '../shared/i18n'
 
 const TABS = {
   console: [Terminal, 'Consola', 'Mensajes y errores de la página, los más nuevos abajo.'],
@@ -47,7 +48,7 @@ export function DebugPanel({ url, onClose }: { url: string; onClose: () => void 
   const errors = entries.filter((e) => e.level === 'error').length
 
   const run: Run = (work) => {
-    setStatus('Trabajando…')
+    setStatus(tr('Trabajando…'))
     void work().then(
       () => setStatus(''),
       (reason) => setStatus(errorText(reason))
@@ -57,11 +58,12 @@ export function DebugPanel({ url, onClose }: { url: string; onClose: () => void 
   const exportReport = () => run(async () => void (await services.saveFile('informe.md', report(url, results, await services.consoleEntries()), false)))
 
   return (
-    <section aria-label="Panel de depuración" className="relative flex shrink-0 flex-col border-t border-line bg-surface" style={{ height: tall ? '65vh' : height }}>
+    <section aria-label={tr("Panel de depuración")} className="relative flex shrink-0 flex-col border-t border-line bg-surface" style={{ height: tall ? '65vh' : height }}>
       {handle}
       <div className="flex flex-wrap items-center gap-1 border-b border-line bg-chrome px-2 py-1.5">
         {(Object.keys(TABS) as Tab[]).map((name) => {
-          const [Icon, label] = TABS[name]
+          const [Icon, source] = TABS[name]
+          const label = tr(source)
           return (
             <button
               key={name}
@@ -78,14 +80,14 @@ export function DebugPanel({ url, onClose }: { url: string; onClose: () => void 
           )
         })}
         <span role="status" className="min-w-0 flex-1 truncate text-muted">{status}</span>
-        <button type="button" className={action} onClick={exportReport}>Exportar informe…</button>
+        <button type="button" className={action} onClick={exportReport}>{tr("Exportar informe…")}</button>
         <button type="button" className={action} aria-label={tall ? 'Reducir panel' : 'Ampliar panel'} onClick={() => setTall(!tall)}>
           {tall ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
         </button>
-        <button type="button" className={action} aria-label="Cerrar panel de depuración" onClick={onClose}>✕</button>
+        <button type="button" className={action} aria-label={tr("Cerrar panel de depuración")} onClick={onClose}>✕</button>
       </div>
       <div className="min-h-0 flex-1 overflow-auto p-3 select-text">
-        <p className="mb-2 text-muted">{TABS[tab][2]}</p>
+        <p className="mb-2 text-muted">{tr(TABS[tab][2])}</p>
         {tab === 'console' && <Console />}
         {tab === 'network' && <Network />}
         {tab === 'storage' && <Storage />}
@@ -96,17 +98,17 @@ export function DebugPanel({ url, onClose }: { url: string; onClose: () => void 
         {tab === 'responsive' && <Responsive results={results} add={add} run={run} />}
         {tab === 'accessibility' && (
           <div className="grid gap-1">
-            <button type="button" className={primary} onClick={() => run(async () => add({ accessibility: await services.accessibilityCheck() }))}>Pasar auditoría axe</button>
-            <p className="text-muted">Las reglas automáticas solo detectan parte de los problemas de accesibilidad.</p>
+            <button type="button" className={primary} onClick={() => run(async () => add({ accessibility: await services.accessibilityCheck() }))}>{tr("Pasar auditoría axe")}</button>
+            <p className="text-muted">{tr("Las reglas automáticas solo detectan parte de los problemas de accesibilidad.")}</p>
             <Issues list={results.accessibility} />
           </div>
         )}
         {tab === 'performance' && <Timing data={results.performance} measure={() => run(async () => add({ performance: await services.performanceReport() }))} />}
         {tab === 'css' && (
           <div className="grid gap-1">
-            <button type="button" className={primary} onClick={() => run(async () => add({ unused: await services.unusedCss() }))}>Buscar selectores sin usar</button>
-            <p className="text-muted">Sin usar en la página tal como está ahora; otros estados o rutas pueden usarlos.</p>
-            {results.unused?.length === 0 && <p>Todos los selectores coinciden con algo.</p>}
+            <button type="button" className={primary} onClick={() => run(async () => add({ unused: await services.unusedCss() }))}>{tr("Buscar selectores sin usar")}</button>
+            <p className="text-muted">{tr("Sin usar en la página tal como está ahora; otros estados o rutas pueden usarlos.")}</p>
+            {results.unused?.length === 0 && <p>{tr("Todos los selectores coinciden con algo.")}</p>}
             {results.unused?.map((s, i) => <code key={i}>{s}</code>)}
           </div>
         )}
@@ -138,13 +140,13 @@ function Console() {
   return (
     <div className="grid gap-1">
       <div className="flex gap-1">
-        <select aria-label="Nivel" value={level} onChange={(e) => setLevel(e.target.value)} className={field}>
+        <select aria-label={tr("Nivel")} value={level} onChange={(e) => setLevel(e.target.value)} className={field}>
           {['all', ...Object.keys(LEVEL)].map((l) => <option key={l} value={l}>{l === 'all' ? 'todos' : l}</option>)}
         </select>
-        <input aria-label="Filtrar consola" placeholder="Filtrar" value={filter} onChange={(e) => setFilter(e.target.value)} className={field} />
-        <button type="button" className={action} onClick={() => void services.clearConsole().then(refresh)}>Limpiar</button>
+        <input aria-label={tr("Filtrar consola")} placeholder={tr("Filtrar")} value={filter} onChange={(e) => setFilter(e.target.value)} className={field} />
+        <button type="button" className={action} onClick={() => void services.clearConsole().then(refresh)}>{tr("Limpiar")}</button>
       </div>
-      {shown.length === 0 && <p className="py-6 text-center text-muted">Aún no hay nada. Recarga la página para capturar sus mensajes.</p>}
+      {shown.length === 0 && <p className="py-6 text-center text-muted">{tr("Aún no hay nada. Recarga la página para capturar sus mensajes.")}</p>}
       {shown.map((e, i) => (
         <div key={i} data-level={e.level} className={`flex gap-2 rounded-md border-b border-line px-2 py-1 font-mono text-xs ${LEVEL[e.level]}`}>
           <span aria-hidden className="w-4 shrink-0 text-center">{MARK[e.level]}</span>
@@ -176,25 +178,25 @@ function Network() {
     kind === 'all' ||
     (kind === 'errors' ? !!e.failed || e.status >= 400 : kind === 'fetch' ? ['XHR', 'Fetch'].includes(e.type) : e.type.toLowerCase() === kind)
   const shown = entries.filter((e) => matches(e) && `${e.method} ${e.url} ${e.type} ${e.status}`.toLowerCase().includes(filter.toLowerCase()))
-  const copy = (text: string, what: string) => void services.copyText(text).then(() => setNote(`${what} copiado`))
+  const copy = (text: string, what: string) => void services.copyText(text).then(() => setNote(tr('{what} copiado', { what })))
   const headers = (h: Record<string, string>) => Object.entries(h).map(([k, v]) => `${k}: ${v}`).join('\n')
 
   return (
     <div className="flex gap-2">
       <div className="grid min-w-0 flex-1 content-start gap-1">
         <div className="flex gap-1">
-          <input aria-label="Filtrar peticiones" placeholder="Filtrar" value={filter} onChange={(e) => setFilter(e.target.value)} className={field} />
-          <select aria-label="Tipo de petición" value={kind} onChange={(e) => setKind(e.target.value)} className={field}>
-            {[['all', 'todas'], ['errors', 'con error'], ['fetch', 'XHR/fetch'], ['document', 'documentos'], ['script', 'scripts'], ['stylesheet', 'estilos'], ['image', 'imágenes']].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          <input aria-label={tr("Filtrar peticiones")} placeholder={tr("Filtrar")} value={filter} onChange={(e) => setFilter(e.target.value)} className={field} />
+          <select aria-label={tr("Tipo de petición")} value={kind} onChange={(e) => setKind(e.target.value)} className={field}>
+            {[['all', 'todas'], ['errors', 'con error'], ['fetch', 'XHR/fetch'], ['document', 'documentos'], ['script', 'scripts'], ['stylesheet', 'estilos'], ['image', 'imágenes']].map(([id, name]) => <option key={id} value={id}>{tr(name!)}</option>)}
           </select>
-          <button type="button" className={action} onClick={() => void services.clearNetwork().then(refresh)}>Limpiar</button>
-          <button type="button" className={action} onClick={() => void services.exportHar().then((saved) => saved && setNote('HAR guardado'))}>Exportar HAR…</button>
+          <button type="button" className={action} onClick={() => void services.clearNetwork().then(refresh)}>{tr("Limpiar")}</button>
+          <button type="button" className={action} onClick={() => void services.exportHar().then((saved) => saved && setNote(tr('HAR guardado')))}>{tr("Exportar HAR…")}</button>
           <span role="status" className="self-center text-muted">{note}</span>
         </div>
         <div aria-hidden className={`${COLUMNS} font-medium text-muted`}>
-          <span>Método</span><span>Estado</span><span>Dirección</span><span>Tipo</span><span>Tiempo</span><span>Tamaño</span>
+          <span>{tr("Método")}</span><span>{tr("Estado")}</span><span>{tr("Dirección")}</span><span>{tr("Tipo")}</span><span>{tr("Tiempo")}</span><span>{tr("Tamaño")}</span>
         </div>
-        {shown.length === 0 && <p className="py-6 text-center text-muted">Sin peticiones todavía. Recarga la página para capturarlas.</p>}
+        {shown.length === 0 && <p className="py-6 text-center text-muted">{tr("Sin peticiones todavía. Recarga la página para capturarlas.")}</p>}
         {shown.map((e) => (
           <button key={e.id} type="button" onClick={() => pick(e.id)} className={`${COLUMNS} rounded-md py-0.5 text-left font-mono text-xs hover:bg-line ${selected === e.id ? 'bg-line' : ''} ${e.failed || e.status >= 400 ? 'text-red-600' : ''}`}>
             <span>{e.method}</span>
@@ -209,11 +211,11 @@ function Network() {
       {entry && (
         <div className="flex w-2/5 shrink-0 flex-col gap-1 border-l border-line pl-2">
         <div className="flex gap-1">
-          <button type="button" className={action} onClick={() => copy(toCurl(entry), 'cURL')}>Copiar como cURL</button>
-          <button type="button" className={action} onClick={() => copy(toFetch(entry), 'fetch')}>Copiar como fetch</button>
-          <button type="button" className={action} onClick={() => copy(entry.url, 'Enlace')}>Copiar URL</button>
+          <button type="button" className={action} onClick={() => copy(toCurl(entry), 'cURL')}>{tr("Copiar como cURL")}</button>
+          <button type="button" className={action} onClick={() => copy(toFetch(entry), 'fetch')}>{tr("Copiar como fetch")}</button>
+          <button type="button" className={action} onClick={() => copy(entry.url, tr('Enlace'))}>{tr("Copiar URL")}</button>
         </div>
-        <pre aria-label="Detalles de la petición" className="overflow-auto font-mono break-all whitespace-pre-wrap">
+        <pre aria-label={tr("Detalles de la petición")} className="overflow-auto font-mono break-all whitespace-pre-wrap">
           {`${entry.method} ${entry.url}\n${entry.failed}\n\n— Cabeceras de la petición\n${headers(entry.requestHeaders)}\n${entry.postData && `\n— Datos enviados\n${entry.postData}\n`}\n— Cabeceras de la respuesta\n${headers(entry.responseHeaders)}\n\n— Cuerpo\n${body}`}
         </pre>
         </div>
@@ -224,7 +226,7 @@ function Network() {
 
 function Issues({ list }: { list?: Issue[] }) {
   if (!list) return null
-  if (!list.length) return <p>No se han encontrado problemas.</p>
+  if (!list.length) return <p>{tr("No se han encontrado problemas.")}</p>
   return (
     <ul>
       {list.map((issue, i) => (
@@ -246,9 +248,9 @@ function Responsive({ results, add, run }: { results: Results; add: (r: Results)
   return (
     <div className="grid gap-2">
       <div className="flex gap-1">
-        <button type="button" className={action} onClick={() => run(async () => add({ responsive: await services.responsiveCheck() }))}>Revisar ancho actual</button>
-        <input aria-label="Anchos" value={widths} onChange={(e) => { setWidths(e.target.value); localStorage.setItem('breakpoints', e.target.value) }} className={`${field} flex-1`} />
-        <button type="button" className={action} onClick={sweep}>Recorrer anchos</button>
+        <button type="button" className={action} onClick={() => run(async () => add({ responsive: await services.responsiveCheck() }))}>{tr("Revisar ancho actual")}</button>
+        <input aria-label={tr("Anchos")} value={widths} onChange={(e) => { setWidths(e.target.value); localStorage.setItem('breakpoints', e.target.value) }} className={`${field} flex-1`} />
+        <button type="button" className={action} onClick={sweep}>{tr("Recorrer anchos")}</button>
       </div>
       <Issues list={results.responsive} />
       {results.sweep?.map((r) => (
@@ -267,7 +269,7 @@ function Responsive({ results, add, run }: { results: Results; add: (r: Results)
 function Timing({ data, measure }: { data?: Performance; measure: () => void }) {
   return (
     <div className="grid gap-2">
-      <button type="button" className={primary} onClick={measure}>Medir página</button>
+      <button type="button" className={primary} onClick={measure}>{tr("Medir página")}</button>
       {data && (
         <>
           <dl className="flex flex-wrap gap-2">
@@ -279,7 +281,7 @@ function Timing({ data, measure }: { data?: Performance; measure: () => void }) 
             ))}
           </dl>
           {data.warnings.map((w) => <p key={w} className="text-amber-700 dark:text-amber-300">{w}</p>)}
-          <strong>Recursos más lentos</strong>
+          <strong>{tr("Recursos más lentos")}</strong>
           {data.resources.map((r, i) => (
             <div key={i} className="grid grid-cols-[4rem_5rem_1fr] gap-2 font-mono">
               <span>{r.duration} ms</span>
@@ -299,16 +301,16 @@ function Screenshots({ shots, setShots, run }: { shots: string[]; setShots: (upd
       <div className="flex items-center gap-1">
         {[false, true].map((full) => (
           <button key={String(full)} type="button" className={action} onClick={() => run(async () => { const shot = await services.capture(null, full); setShots((old) => [...old, shot].slice(-2)) })}>
-            {full ? 'Capturar página completa' : 'Capturar lo visible'}
+            {full ? tr('Capturar página completa') : tr('Capturar lo visible')}
           </button>
         ))}
-        <span className="text-muted">Las dos últimas capturas se ven lado a lado.</span>
+        <span className="text-muted">{tr("Las dos últimas capturas se ven lado a lado.")}</span>
       </div>
       <div className="flex items-start gap-2">
         {shots.map((shot, i) => (
           <figure key={i} className="min-w-0 flex-1">
             <img alt={`Captura ${i + 1}`} src={`data:image/png;base64,${shot}`} className="max-w-full border border-line" />
-            <button type="button" className={action} onClick={() => run(async () => void (await services.saveFile('captura.png', shot, true)))}>Guardar PNG…</button>
+            <button type="button" className={action} onClick={() => run(async () => void (await services.saveFile('captura.png', shot, true)))}>{tr("Guardar PNG…")}</button>
           </figure>
         ))}
       </div>
@@ -318,15 +320,15 @@ function Screenshots({ shots, setShots, run }: { shots: string[]; setShots: (upd
 
 function report(url: string, results: Results, entries: ConsoleEntry[]): string {
   const issues = (title: string, list?: Issue[]) =>
-    list ? `## ${title}\n\n${list.map((i) => `- **${i.kind}** \`${i.selector}\` ${i.message}`).join('\n') || 'No se han encontrado problemas.'}\n\n` : ''
+    list ? `## ${title}\n\n${list.map((i) => `- **${i.kind}** \`${i.selector}\` ${i.message}`).join('\n') || tr('No se han encontrado problemas.')}\n\n` : ''
   const errors = entries.filter((e) => e.level === 'error' || e.level === 'warning')
   return [
-    `# Informe de la página\n\n${url}\n${new Date().toISOString()}\n\n`,
-    `## Errores y avisos de consola\n\n${errors.map((e) => `- ${e.level}: ${e.text} ${e.source}`).join('\n') || 'Ninguno capturado.'}\n\n`,
-    issues('Adaptable', results.responsive),
-    ...(results.sweep ?? []).map((r) => issues(`Ancho ${r.width}px`, r.issues)),
-    issues('Accesibilidad (automática)', results.accessibility),
-    results.performance ? `## Velocidad\n\n${results.performance.timings.map(([k, v]) => `- ${k}: ${v} ms`).join('\n')}\n${results.performance.warnings.map((w) => `- ${w}`).join('\n')}\n\n` : '',
-    results.unused ? `## Selectores sin usar\n\n${results.unused.map((s) => `- \`${s}\``).join('\n') || 'Ninguno.'}\n` : ''
+    `# ${tr('Informe de la página')}\n\n${url}\n${new Date().toISOString()}\n\n`,
+    `## ${tr('Errores y avisos de consola')}\n\n${errors.map((e) => `- ${e.level}: ${e.text} ${e.source}`).join('\n') || tr('Ninguno capturado.')}\n\n`,
+    issues(tr('Adaptable'), results.responsive),
+    ...(results.sweep ?? []).map((r) => issues(tr('Ancho {n}px', { n: r.width }), r.issues)),
+    issues(tr('Accesibilidad (automática)'), results.accessibility),
+    results.performance ? `## ${tr('Velocidad')}\n\n${results.performance.timings.map(([k, v]) => `- ${k}: ${v} ms`).join('\n')}\n${results.performance.warnings.map((w) => `- ${w}`).join('\n')}\n\n` : '',
+    results.unused ? `## ${tr('Selectores sin usar')}\n\n${results.unused.map((s) => `- \`${s}\``).join('\n') || tr('Ninguno.')}\n` : ''
   ].join('')
 }

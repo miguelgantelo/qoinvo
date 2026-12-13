@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n'
 import { useState, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react'
 
 /** Size of a panel that the user drags by its inner edge; remembered per panel. The panel must be `relative`. */
@@ -19,7 +20,7 @@ export function useResize(key: string, initial: number, min: number, max: number
     <div
       role="separator"
       aria-orientation={edge === 'left' ? 'vertical' : 'horizontal'}
-      aria-label={`Redimensionar ${key}`}
+      aria-label={tr('Redimensionar {name}', { name: key })}
       onPointerDown={start}
       className={`absolute z-10 hover:bg-accent ${edge === 'left' ? 'inset-y-0 left-0 w-1.5 cursor-col-resize' : 'inset-x-0 top-0 h-1.5 cursor-row-resize'}`}
     />
