@@ -147,3 +147,10 @@ Layout: `src/main` (window, tabs, storage), `src/preload` (bridge), `src/rendere
 2. Build, test and sign the Windows and macOS installers.
 3. Run the e2e suite in CI on Windows and macOS.
 4. Real screenshots for the site (needs OS-level capture).
+
+## Completed (2026-12-13): fixes from real use
+- Simulator: the page now sits between the island/notch and the home indicator (iPhone portrait 751 px usable, tablet 980 px); landscape loses the island inset on each side. "Isla y zonas seguras" off = full-bleed page.
+- Address bar: one click selects the whole address and keeps it selected; right-click menu (Cortar/Copiar/Pegar/Seleccionar todo) for the interface's own text fields. The root cause of "cannot copy the link" was never reproduced; the e2e test for it passes even without the fix.
+- User agent: `qoinvo/x` and `Electron/x` tokens removed (`app.userAgentFallback`). Hypothesis for pages that reloaded every ~5 s: search engines served a bot challenge. Not confirmed.
+- CI runs typecheck, unit and E2E on Linux (xvfb), Windows and macOS.
+- Tests: 55 unit, 47 E2E.

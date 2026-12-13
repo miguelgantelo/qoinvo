@@ -5,7 +5,11 @@ on:
   pull_request:
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -16,6 +20,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - run: xvfb-run -a npx playwright test
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a npx playwright test
         env:
           ELECTRON_DISABLE_SANDBOX: "1"
+      - if: runner.os != 'Linux'
+        run: npx playwright test
