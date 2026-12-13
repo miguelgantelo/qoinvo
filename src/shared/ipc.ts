@@ -61,7 +61,7 @@ export type Command =
   | { type: 'setColors'; colors: Colors }
   | { type: 'setEngine'; id: string; custom: string }
   | { type: 'find'; text: string; forward: boolean; first: boolean }
-  | { type: 'findStop' | 'clearDownloads' | 'clearHistory' | 'clearData' | 'reopen' | 'print' | 'pdf' | 'viewSource' | 'savePage' | 'copyUrl' }
+  | { type: 'findStop' | 'clearDownloads' | 'clearHistory' | 'clearData' | 'reopen' | 'print' | 'pdf' | 'viewSource' | 'savePage' | 'copyUrl' | 'reader' }
   | { type: 'showDownload'; id: number }
   | { type: 'pin' | 'mute' | 'duplicate' | 'closeOthers' | 'closeRight' | 'tabMenu'; id: number }
   | { type: 'moveTab'; id: number; to: number }

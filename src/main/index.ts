@@ -23,6 +23,7 @@ import type { InspectRequest } from '../shared/inspect'
 import { openStore } from './store'
 import { Tabs, type TabHistory } from './tabs'
 import { fieldMenu, pageMenu } from './pageMenu'
+import { READER_SCRIPT } from '../shared/reader'
 import * as devtools from './devtools'
 import { isBlocked, toHar } from '../shared/devtools'
 import { exportBookmarks, mergeBookmarks, parseBookmarks } from '../shared/bookmarks'
@@ -317,6 +318,10 @@ app.whenReady().then(async () => {
         })
         return
       }
+      case 'reader': {
+        if (contents && /^https?:/.test(contents.getURL())) void contents.executeJavaScript(READER_SCRIPT)
+        return
+      }
       case 'copyUrl': {
         const url = contents?.getURL()
         if (url && url !== 'about:blank') clipboard.writeText(url)
@@ -505,6 +510,7 @@ app.whenReady().then(async () => {
           item('Borrar datos de navegación', 'CmdOrCtrl+Shift+Delete', () => run({ type: 'clearData' })),
           item('Imprimir', 'CmdOrCtrl+P', () => run({ type: 'print' })),
           item('Guardar como PDF…', 'CmdOrCtrl+Shift+P', () => run({ type: 'pdf' })),
+          item('Modo lectura', 'CmdOrCtrl+Alt+R', () => run({ type: 'reader' })),
           item('Copiar dirección de la página', 'CmdOrCtrl+Shift+L', () => run({ type: 'copyUrl' })),
           item('Guardar página como…', 'CmdOrCtrl+S', () => run({ type: 'savePage' })),
           item('Ver código fuente', 'CmdOrCtrl+U', () => run({ type: 'viewSource' })),

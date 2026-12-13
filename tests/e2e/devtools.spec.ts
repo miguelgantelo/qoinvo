@@ -185,3 +185,11 @@ test('the ad blocker setting is saved and survives a restart', async () => {
   ui = app.windows().find(isUI)!
   await expect.poll(async () => (await blocker()).enabled).toBe(true)
 })
+
+test('reader mode shows a clean view of the article and toggles off', async () => {
+  const state = () => inPage<string>('document.getElementById("__qoinvo_reader__") ? document.getElementById("__qoinvo_reader__").innerText : ""')
+  await ui.evaluate(() => window.browser.run({ type: 'reader' }))
+  await expect.poll(state).toContain('Fixture')
+  await ui.evaluate(() => window.browser.run({ type: 'reader' }))
+  await expect.poll(state).toBe('')
+})

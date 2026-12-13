@@ -95,6 +95,7 @@ export function App() {
     { label: 'Reabrir pestaña cerrada', run: () => browser.run({ type: 'reopen' }) },
     { label: 'Imprimir la página', run: () => browser.run({ type: 'print' }) },
     { label: 'Guardar la página como PDF', run: () => browser.run({ type: 'pdf' }) },
+    { label: 'Modo lectura (alternar)', run: () => browser.run({ type: 'reader' }) },
     { label: 'Copiar la dirección de la página', run: () => browser.run({ type: 'copyUrl' }) },
     ...state.tabs.filter((t) => t.id !== tab.id).map((t) => ({ label: `Ir a la pestaña: ${t.title}`, run: () => browser.run({ type: 'activate', id: t.id }) })),
     { label: 'Recargar', run: () => browser.run({ type: 'reload' }) },

@@ -164,3 +164,11 @@ Layout: `src/main` (window, tabs, storage), `src/preload` (bridge), `src/rendere
 - Browser: save page as PDF, copy page address, jump-to-tab commands in the palette, optional ad/tracker blocker (third-party only, short host list — not a full filter-list engine; off by default).
 - Cross-OS fixes: project path check ran realpath before containment (wrong error on Windows/macOS); debug-panel warning contrast; Electron security warning silenced; e2e made portable (macOS Cmd, OS reduced-motion).
 - Tests: 65 unit + 54 e2e pass on Linux locally; Windows/macOS verified through CI.
+
+## Completed (2026-12-13, later): reader mode, bigger blocker list, site screenshots
+
+- Reader mode (Ctrl+Alt+R / palette): clean view built from the largest article/main; heuristic, no Readability library — complex pages may need the normal view.
+- Blocker list expanded (~90 ad/analytics hosts), still third-party only.
+- Site: real screenshots of Storage, Network and Emulate tabs (generated with capturePage from the real app against a local demo page).
+- Not built (need design work): JS breakpoints, CPU profile, response mocking, tab groups, password manager, sync, profiles.
+- VS Code extension packaged as .vsix and uploaded by the user to the Marketplace (status: verifying at time of writing).
