@@ -134,6 +134,8 @@ app.whenReady().then(async () => {
 
   let restoring = true
   const history = new History(store)
+  // What the user typed in the address bar (not where it led), newest first; feeds the suggestions.
+  const typed_ = store.get<string[]>('typed', [])
   const downloads = new Downloads(session.defaultSession, () => publish())
   let found = ''
   // Zoom level per site, kept between runs; sites without an entry use the default.
@@ -252,7 +254,14 @@ app.whenReady().then(async () => {
       case 'new': return newTab()
       case 'close': return tabs.close(command.id)
       case 'activate': return tabs.activate(command.id)
-      case 'navigate': return tabs.navigate(command.input)
+      case 'navigate': {
+        const typed = String(command.input).trim()
+        if (typed && !tabs.activeIsPrivate()) {
+          typed_.splice(0, typed_.length, typed, ...typed_.filter((t) => t !== typed).slice(0, 49))
+          store.set('typed', typed_)
+        }
+        return tabs.navigate(command.input)
+      }
       case 'home': return tabs.navigate(home)
       case 'back': return contents?.navigationHistory.goBack()
       case 'forward': return contents?.navigationHistory.goForward()
@@ -318,7 +327,10 @@ app.whenReady().then(async () => {
       case 'clearDownloads':
         downloads.clear()
         return publish()
-      case 'clearHistory': return history.clear()
+      case 'clearHistory':
+        typed_.length = 0
+        store.set('typed', typed_)
+        return history.clear()
       case 'removeHistory': return history.remove(String(command.url))
       case 'removeBookmark':
         bookmarks = bookmarks.filter((b) => b.url !== command.url)
@@ -523,6 +535,7 @@ app.whenReady().then(async () => {
     saveAiSettings: (settings, key) => ai.save(settings, key),
     askAi: (prompt) => ai.ask(prompt),
     history: () => history.list(),
+    typedQueries: () => [...typed_],
     capture: (deviceId, fullPage) => capture(deviceId === null ? page() : devices.contentsFor(String(deviceId)), !!fullPage),
     saveFile: async (name, content, base64) => {
       const { filePath } = await dialog.showSaveDialog(window, { defaultPath: name })

@@ -90,6 +90,8 @@ export interface ExtensionInfo {
 /** Everything the UI can ask the main process for, besides browser, devices and inspector. */
 export interface Services {
   history(): { url: string; title: string }[]
+  /** What was typed in the address bar, newest first. */
+  typedQueries(): string[]
   /** PNG (base64) of a device viewport, or of the active tab when deviceId is null. */
   capture(deviceId: string | null, fullPage: boolean): string
   extensions(): ExtensionInfo[]

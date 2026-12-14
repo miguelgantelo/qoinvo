@@ -353,7 +353,7 @@ function AddressBar({ url }: { url: string }) {
   const [draft, setDraft] = useState(shown)
   const [focused, setFocused] = useState(false)
   const focusedByClick = useRef(false)
-  const [visits, setVisits] = useState<{ url: string; title: string }[]>([])
+  const [visits, setVisits] = useState<string[]>([])
   useEffect(() => setDraft(shown), [shown])
   useEffect(() => browser.onFocusAddress(() => input.current?.select()), [])
   useEffect(() => { if (focused) input.current?.select() }, [focused])
@@ -380,18 +380,15 @@ function AddressBar({ url }: { url: string }) {
         onMouseUp={(e) => { if (focusedByClick.current) e.preventDefault(); focusedByClick.current = false }}
         onFocus={() => {
           setFocused(true)
-          void services.history().then(setVisits)
+          void services.typedQueries().then(setVisits)
         }}
         onBlur={() => { setFocused(false); setDraft(shown) }}
         onKeyDown={(e) => e.key === 'Escape' && setDraft(shown)}
         className="h-9 w-full rounded-full border border-line bg-chrome pr-4 pl-10 select-text transition-shadow focus:border-accent focus:bg-surface focus:shadow-[0_0_0_3px_color-mix(in_oklab,var(--accent)_25%,transparent)] focus:outline-none"
       />
       <datalist id="history">
-        {/* One suggestion per site, shown without path or query. */}
-        {[...new Map(visits.map((visit) => [site(visit.url), visit])).values()].map((visit) => (
-          <option key={site(visit.url)} value={site(visit.url)}>
-            {visit.title}
-          </option>
+        {visits.map((query) => (
+          <option key={query} value={query} />
         ))}
       </datalist>
     </form>

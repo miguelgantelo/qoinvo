@@ -206,6 +206,10 @@ export class Tabs {
     })
   }
 
+  activeIsPrivate(): boolean {
+    return this.active()?.private ?? false
+  }
+
   private active(): Entry | undefined {
     return this.entries.find((e) => e.id === this.activeId)
   }

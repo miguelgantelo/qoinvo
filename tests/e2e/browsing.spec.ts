@@ -152,6 +152,7 @@ test('the address bar shows only the site until edited, and one button empties t
     await bar.fill(`http://${site}/ruta?x=1`)
     await bar.press('Enter')
     await expect(bar).toHaveValue(site)
+    expect(await ui.evaluate(() => window.browser.call('typedQueries'))).toEqual([`http://${site}/ruta?x=1`])
     await bar.click()
     await expect(bar).toHaveValue(`http://${site}/ruta?x=1`)
 
