@@ -152,7 +152,7 @@ test('synchronises forms, scroll and navigation, and can be turned off', async (
 
   await onPhone('#next')
   await expect.poll(() => inDevices('location.pathname')).toEqual(['/two', '/two'])
-  await expect(ui.getByLabel('Dirección')).toHaveValue(`http://${site}/two`)
+  await expect(ui.getByLabel('Dirección')).toHaveValue(site)
 
   await ui.getByLabel('navegación').uncheck()
   await ui.getByLabel('clics y formularios').uncheck()

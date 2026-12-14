@@ -77,7 +77,7 @@ export type Command =
   | { type: 'setEngine'; id: string; custom: string }
   | { type: 'find'; text: string; forward: boolean; first: boolean }
   | { type: 'group'; id: number; group: string }
-  | { type: 'findStop' | 'clearDownloads' | 'clearHistory' | 'clearData' | 'reopen' | 'print' | 'pdf' | 'viewSource' | 'savePage' | 'copyUrl' | 'reader' }
+  | { type: 'findStop' | 'clearDownloads' | 'clearHistory' | 'clearData' | 'clearCache' | 'reopen' | 'print' | 'pdf' | 'viewSource' | 'savePage' | 'copyUrl' | 'reader' }
   | { type: 'showDownload'; id: number }
   | { type: 'pin' | 'mute' | 'duplicate' | 'closeOthers' | 'closeRight' | 'tabMenu'; id: number }
   | { type: 'moveTab'; id: number; to: number }

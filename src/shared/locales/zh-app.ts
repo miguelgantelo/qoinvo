@@ -78,6 +78,7 @@ export const ZH_APP: readonly Pair[] = [
   [`Adelante (Alt+Derecha)`, `前进 (Alt+右方向键)`],
   [`Detener`, `停止`],
   [`Recargar (Ctrl+R)`, `重新加载 (Ctrl+R)`],
+  [`Vaciar caché y recargar`, `清除缓存并重新加载`],
   [`Inicio`, `主页`],
   [`DevTools de la página (F12)`, `页面 DevTools (F12)`],
   [`Busca o escribe una dirección — prueba localhost:3000`, `搜索或输入地址 — 试试 localhost:3000`],

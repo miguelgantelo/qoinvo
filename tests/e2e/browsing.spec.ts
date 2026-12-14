@@ -133,3 +133,35 @@ test('tabs can be pinned, moved and duplicated; library lists and removes bookma
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('the address bar shows only the site until edited, and one button empties the cache and reloads', async () => {
+  const revalidated: string[] = []
+  const server = createServer((req, res) => {
+    revalidated.push(String(req.headers['cache-control'] ?? ''))
+    res.setHeader('content-type', 'text/html')
+    res.end('<title>Caché</title><p>hola</p>')
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const site = `127.0.0.1:${(server.address() as AddressInfo).port}`
+  const dir = mkdtempSync(join(tmpdir(), 'devbrowser-'))
+  const app = await electron.launch({ args: ['.'], env: { ...process.env, DEVBROWSER_USER_DATA: dir } })
+  try {
+    await expect.poll(() => app.windows().some(isUI)).toBe(true)
+    const ui = app.windows().find(isUI)!
+    const bar = ui.getByLabel('Dirección')
+    await bar.fill(`http://${site}/ruta?x=1`)
+    await bar.press('Enter')
+    await expect(bar).toHaveValue(site)
+    await bar.click()
+    await expect(bar).toHaveValue(`http://${site}/ruta?x=1`)
+
+    const before = revalidated.length
+    await ui.getByRole('button', { name: 'Vaciar caché y recargar' }).click()
+    await expect.poll(() => revalidated.length).toBeGreaterThan(before)
+    expect(revalidated.at(-1)).toContain('no-cache')
+  } finally {
+    await app.close()
+    server.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

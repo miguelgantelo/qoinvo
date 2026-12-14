@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, Bot, Bug, Code, FolderCode, House, MonitorSmartphone, Plus, Puzzle, RotateCw, Search, Settings, SquareDashedMousePointer, Star, VenetianMask, Volume2, VolumeX, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bot, Bug, Code, Eraser, FolderCode, House, MonitorSmartphone, Plus, Puzzle, RotateCw, Search, Settings, SquareDashedMousePointer, Star, VenetianMask, Volume2, VolumeX, X } from 'lucide-react'
 import { ExtensionsPanel } from './ExtensionsPanel'
 import { TAB_GROUPS, type Api, type State, type Tab, type Theme } from '../shared/ipc'
 import { COLOR_PRESETS, COLOR_VARIABLES, colorVars, type Colors } from '../shared/colors'
@@ -322,6 +322,9 @@ function Toolbar({ tab, children }: { tab: Tab; children: ReactNode }) {
       >
         {tab.loading ? <X size={16} /> : <RotateCw size={15} />}
       </IconButton>
+      <IconButton label={tr("Vaciar caché y recargar")} disabled={tab.url === 'about:blank'} onClick={() => browser.run({ type: 'clearCache' })}>
+        <Eraser size={15} />
+      </IconButton>
       <IconButton label={tr("Inicio")} onClick={() => browser.run({ type: 'home' })}>
         <House size={16} />
       </IconButton>
@@ -334,14 +337,26 @@ function Toolbar({ tab, children }: { tab: Tab; children: ReactNode }) {
   )
 }
 
+/** Idle address bar shows just the site, like Chrome; the full URL appears while editing. */
+const site = (url: string): string => {
+  try {
+    const { protocol, host } = new URL(url)
+    return /^https?:$/.test(protocol) ? host.replace(/^www\./, '') : url
+  } catch {
+    return url
+  }
+}
+
 function AddressBar({ url }: { url: string }) {
   const input = useRef<HTMLInputElement>(null)
   const shown = url === 'about:blank' ? '' : url
   const [draft, setDraft] = useState(shown)
+  const [focused, setFocused] = useState(false)
   const focusedByClick = useRef(false)
   const [visits, setVisits] = useState<{ url: string; title: string }[]>([])
   useEffect(() => setDraft(shown), [shown])
   useEffect(() => browser.onFocusAddress(() => input.current?.select()), [])
+  useEffect(() => { if (focused) input.current?.select() }, [focused])
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -356,17 +371,18 @@ function AddressBar({ url }: { url: string }) {
         ref={input}
         aria-label={tr("Dirección")}
         list="history"
-        value={draft}
+        value={focused ? draft : site(shown)}
         spellCheck={false}
         placeholder={tr("Busca o escribe una dirección — prueba localhost:3000")}
         onChange={(e) => setDraft(e.target.value)}
         // Selecting everything on focus must survive the mouse-up of the same click, or the link cannot be copied.
         onMouseDown={(e) => { focusedByClick.current = document.activeElement !== e.currentTarget }}
         onMouseUp={(e) => { if (focusedByClick.current) e.preventDefault(); focusedByClick.current = false }}
-        onFocus={(e) => {
-          e.target.select()
+        onFocus={() => {
+          setFocused(true)
           void services.history().then(setVisits)
         }}
+        onBlur={() => { setFocused(false); setDraft(shown) }}
         onKeyDown={(e) => e.key === 'Escape' && setDraft(shown)}
         className="h-9 w-full rounded-full border border-line bg-chrome pr-4 pl-10 select-text transition-shadow focus:border-accent focus:bg-surface focus:shadow-[0_0_0_3px_color-mix(in_oklab,var(--accent)_25%,transparent)] focus:outline-none"
       />

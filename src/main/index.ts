@@ -56,6 +56,9 @@ process.env['ELECTRON_DISABLE_SECURITY_WARNINGS'] = 'true'
 
 // One window: a second launch (VS Code, a shortcut) hands its URL to the running one.
 // Search engines treat "qoinvo/x Electron/x" as a bot and serve a challenge that reloads by itself.
+// Google sign-in is the opposite: without the Electron token it runs its full Chrome checks and rejects us,
+// with it Google serves the lighter flow for embedded browsers. So accounts.google.com sees the real identity.
+const ownUserAgent = app.userAgentFallback
 app.userAgentFallback = app.userAgentFallback.replace(/\s(qoinvo|Electron)\/\S+/gi, '')
 
 const primary = app.requestSingleInstanceLock()
@@ -183,8 +186,16 @@ app.whenReady().then(async () => {
       if (cancel) blocked++
       callback({ cancel })
     })
+  const signIn = (ses: Electron.Session): void =>
+    ses.webRequest.onBeforeSendHeaders({ urls: ['https://accounts.google.com/*'] }, (details, callback) =>
+      callback({ requestHeaders: { ...details.requestHeaders, 'User-Agent': ownUserAgent } })
+    )
   guard(session.defaultSession)
-  app.on('session-created', guard)
+  signIn(session.defaultSession)
+  app.on('session-created', (ses) => {
+    guard(ses)
+    signIn(ses)
+  })
   let engine = store.get('engine', 'duckduckgo')
   // Profiles that already saved an engine skip the first-run picker; so do tests, unless QOINVO_FIRST_RUN forces it.
   let engineChosen = store.get(
@@ -351,6 +362,8 @@ app.whenReady().then(async () => {
       }
       case 'clearData':
         return void Promise.all([session.defaultSession.clearStorageData(), session.defaultSession.clearCache()])
+      case 'clearCache':
+        return void contents?.session.clearCache().then(() => contents.reloadIgnoringCache())
       case 'reopen': return tabs.reopen()
       case 'print': return contents?.print()
       case 'pdf': {
