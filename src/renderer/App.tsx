@@ -387,8 +387,9 @@ function AddressBar({ url }: { url: string }) {
         className="h-9 w-full rounded-full border border-line bg-chrome pr-4 pl-10 select-text transition-shadow focus:border-accent focus:bg-surface focus:shadow-[0_0_0_3px_color-mix(in_oklab,var(--accent)_25%,transparent)] focus:outline-none"
       />
       <datalist id="history">
-        {visits.map((visit) => (
-          <option key={visit.url} value={visit.url}>
+        {/* One suggestion per site, shown without path or query. */}
+        {[...new Map(visits.map((visit) => [site(visit.url), visit])).values()].map((visit) => (
+          <option key={site(visit.url)} value={site(visit.url)}>
             {visit.title}
           </option>
         ))}
