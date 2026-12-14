@@ -1,3 +1,4 @@
+import { brandAsChrome } from './chromeBrand'
 import { WebContentsView, session, type BrowserWindow, type WebContents } from 'electron'
 import { TAB_GROUPS, type Bounds, type Tab } from '../shared/ipc'
 import { tr } from '../shared/i18n'
@@ -55,6 +56,8 @@ export class Tabs {
     this.window.contentView.addChildView(view)
     this.watch(entry, view.webContents)
     this.onCreate(view.webContents, isPrivate)
+    // The override only sticks once the tab has a document, so the first page keeps the stock hints.
+    view.webContents.once('dom-ready', () => void brandAsChrome(view.webContents).catch(() => {}))
     if (restore) this.restore(entry, restore)
     else this.load(entry, url)
     this.activate(entry.id)

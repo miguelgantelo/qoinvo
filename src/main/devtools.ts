@@ -1,4 +1,5 @@
 import type { WebContents } from 'electron'
+import { chromeMetadata } from './chromeBrand'
 import { matchMock, NO_DEBUG, NO_EMULATION, parseEmulation, parseMocks, THROTTLE, topFunctions, type CookieRow, type CpuProfile, type DebugState, type DebugStep, type Emulation, type HotFunction, type MockRule, type StorageDump } from '../shared/devtools'
 import { tr } from '../shared/i18n'
 
@@ -18,7 +19,7 @@ export async function emulate(contents: WebContents, value: unknown): Promise<Em
     ...(em.reducedMotion ? [{ name: 'prefers-reduced-motion', value: 'reduce' }] : [])
   ]
   await Promise.all([
-    send('Emulation.setUserAgentOverride', { userAgent: em.userAgent || contents.getUserAgent() }),
+    send('Emulation.setUserAgentOverride', { userAgent: em.userAgent || contents.getUserAgent(), ...(!em.userAgent && { userAgentMetadata: chromeMetadata(contents.getUserAgent()) }) }),
     send('Emulation.setEmulatedVisionDeficiency', { type: em.vision }),
     send('Emulation.setEmulatedMedia', { media: em.printMedia ? 'print' : '', features }),
     send('Emulation.setScriptExecutionDisabled', { value: em.noScript }),
