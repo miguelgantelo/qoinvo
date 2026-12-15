@@ -32,7 +32,8 @@ npm run test:e2e
 | Toolbar | Element inspector, device workspace, debug panel, project, AI assistant, DevTools, settings |
 | Inspector → Edit | Live CSS changes, undo/redo, copy, export, save to a source rule after reviewing the diff |
 | Project | Open a folder, run its dev command, git status/diff/history/commit |
-| Debug panel | Console, network, responsive checks, accessibility (axe), performance, unused CSS, screenshots, Markdown report |
+| Debug panel | Console, network, responsive checks, accessibility (axe), performance, unused CSS, screenshots, Markdown report, debugger with source viewer and breakpoints |
+| Settings | Bookmark sync through an encrypted file in a folder you choose (Syncthing, Dropbox…); the passphrase is never stored |
 | AI assistant | Anthropic or any OpenAI-compatible server; you review the exact text before it is sent |
 
 Shortcuts: Ctrl+K command palette, Ctrl+Shift+C inspector, Ctrl+Shift+J debug panel,

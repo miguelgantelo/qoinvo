@@ -62,7 +62,8 @@ Nothing.
 - Private tabs use an in-memory partition, deny all permissions and are not in history; they share the process of the app and are not a privacy guarantee against the page itself.
 - Zoom is remembered per site (origin). Favicons are fetched by the main process and shown as small data URLs.
 - Renderer CSP: strict in the built app; the dev server (`npm run dev`) still needs inline scripts and websockets.
-- Not built: password manager, sync, tab groups, reading mode, translation, PDF viewer UI, profiles, ad blocking.
+- Built since: password vault, profiles, tab groups, reader mode, ad blocker, source viewer with breakpoints, bookmark sync (union only: a bookmark deleted on one device comes back from another; passwords, history and settings are not synced; needs a folder that Syncthing, Dropbox or similar keeps in step).
+- Not built: translation, PDF viewer UI, auto-install of updates (the update check only opens the download page; macOS auto-update needs signed builds).
 - Keyboard shortcuts work through the application menu; only some are covered by tests. Only tested on Linux.
 
 ## Emulation and sync limits
