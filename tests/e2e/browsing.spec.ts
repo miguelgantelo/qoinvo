@@ -137,7 +137,8 @@ test('tabs can be pinned, moved and duplicated; library lists and removes bookma
 test('the address bar shows only the site until edited, and one button empties the cache and reloads', async () => {
   const revalidated: string[] = []
   const server = createServer((req, res) => {
-    revalidated.push(String(req.headers['cache-control'] ?? ''))
+    // Only the page itself: the favicon request that follows carries no cache header.
+    if (req.url?.startsWith('/ruta')) revalidated.push(String(req.headers['cache-control'] ?? ''))
     res.setHeader('content-type', 'text/html')
     res.end('<title>Caché</title><p>hola</p>')
   })
