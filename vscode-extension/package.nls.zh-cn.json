@@ -1,0 +1,11 @@
+{
+  "description": "直接在 VS Code 中用 Qoinvo 打开你的开发服务器。",
+  "command.open.title": "Qoinvo:打开 URL",
+  "command.openDefault.title": "Qoinvo:打开开发服务器",
+  "config.title": "Qoinvo",
+  "config.path": "Qoinvo 可执行文件。留空 = 先在常用安装位置查找,再在 PATH 中查找。",
+  "config.url": "“打开开发服务器”所打开的 URL。",
+  "config.detectPort": "如果配置的 localhost 端口无人监听,则打开第一个有响应的常见开发服务器端口(5173、3000、4321、4200、8080……)。",
+  "config.openOnDebug": "调试会话开始时打开该 URL。",
+  "config.language": "Qoinvo 消息和状态栏提示的语言。“auto”跟随 VS Code 的显示语言。命令和设置的名称始终跟随 VS Code 的显示语言。"
+}

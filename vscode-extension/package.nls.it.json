@@ -1,0 +1,11 @@
+{
+  "description": "Apri il tuo server di sviluppo in Qoinvo direttamente da VS Code.",
+  "command.open.title": "Qoinvo: Apri URL",
+  "command.openDefault.title": "Qoinvo: Apri server di sviluppo",
+  "config.title": "Qoinvo",
+  "config.path": "Eseguibile di Qoinvo. Vuoto = cerca nelle posizioni di installazione abituali e poi nel PATH.",
+  "config.url": "URL aperto da «Apri server di sviluppo».",
+  "config.detectPort": "Se nessuno è in ascolto sulla porta localhost configurata, apre la prima porta comune di server di sviluppo che risponde (5173, 3000, 4321, 4200, 8080…).",
+  "config.openOnDebug": "Apre l'URL all'avvio di una sessione di debug.",
+  "config.language": "Lingua dei messaggi e del suggerimento della barra di stato di Qoinvo. «auto» segue la lingua di VS Code. I nomi di comandi e impostazioni seguono sempre la lingua di VS Code."
+}

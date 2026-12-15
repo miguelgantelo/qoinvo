@@ -1,0 +1,11 @@
+{
+  "description": "Öffne deinen Entwicklungsserver direkt aus VS Code in Qoinvo.",
+  "command.open.title": "Qoinvo: URL öffnen",
+  "command.openDefault.title": "Qoinvo: Entwicklungsserver öffnen",
+  "config.title": "Qoinvo",
+  "config.path": "Qoinvo-Programmdatei. Leer = in den üblichen Installationsorten und dann im PATH suchen.",
+  "config.url": "URL, die „Entwicklungsserver öffnen“ öffnet.",
+  "config.detectPort": "Wenn am konfigurierten localhost-Port nichts lauscht, wird der erste übliche Entwicklungsserver-Port geöffnet, der antwortet (5173, 3000, 4321, 4200, 8080…).",
+  "config.openOnDebug": "Öffnet die URL, wenn eine Debug-Sitzung startet.",
+  "config.language": "Sprache der Meldungen und des Statusleisten-Tooltips von Qoinvo. „auto“ folgt der Anzeigesprache von VS Code. Namen von Befehlen und Einstellungen folgen immer der Anzeigesprache von VS Code."
+}

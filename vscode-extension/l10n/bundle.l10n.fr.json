@@ -1,0 +1,5 @@
+{
+  "Qoinvo: not an http(s) URL: {0}": "Qoinvo : ce n'est pas une URL http(s) : {0}",
+  "Qoinvo could not start ({0}). Set \"qoinvo.path\" to the Qoinvo executable.": "Qoinvo n'a pas pu démarrer ({0}). Indiquez l'exécutable de Qoinvo dans \"qoinvo.path\".",
+  "Open dev server in Qoinvo (Ctrl+Alt+Q)": "Ouvrir le serveur de développement dans Qoinvo (Ctrl+Alt+Q)"
+}

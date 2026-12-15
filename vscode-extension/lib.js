@@ -55,4 +55,21 @@ async function resolveDevUrl(configured, probe = isListening, ports = COMMON_POR
 const cleanEnv = (env = process.env) =>
   Object.fromEntries(Object.entries(env).filter(([key]) => key !== 'ELECTRON_RUN_AS_NODE' && !key.startsWith('VSCODE_')))
 
-module.exports = { knownLocations, findExecutable, isWebUrl, isListening, resolveDevUrl, cleanEnv, COMMON_PORTS }
+/** Message languages: a file l10n/bundle.l10n.<id>.json each; English is the source text itself. */
+const aliases = { pt: 'pt-br', zh: 'zh-cn' }
+function bundleFor(language, dir = path.join(__dirname, 'l10n')) {
+  const id = String(language || '').toLowerCase()
+  for (const candidate of [id, aliases[id.split('-')[0]] ?? '', id.split('-')[0]]) {
+    const file = path.join(dir, `bundle.l10n.${candidate}.json`)
+    if (candidate && fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'))
+  }
+  return {}
+}
+
+/** The text in the chosen language ('auto' = the editor's); {0}, {1}… take the arguments. Unknown text stays in English. */
+function translate(setting, editorLanguage, text, args = [], dir) {
+  const bundle = bundleFor(setting && setting !== 'auto' ? setting : editorLanguage, dir)
+  return (bundle[text] ?? text).replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)] ?? ''))
+}
+
+module.exports = { translate, bundleFor, knownLocations, findExecutable, isWebUrl, isListening, resolveDevUrl, cleanEnv, COMMON_PORTS }

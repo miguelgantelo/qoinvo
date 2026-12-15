@@ -1,8 +1,8 @@
 {
   "name": "qoinvo-vscode",
   "displayName": "Qoinvo",
-  "description": "Open your dev server in Qoinvo straight from VS Code.",
-  "version": "0.2.0",
+  "description": "%description%",
+  "version": "0.2.1",
   "publisher": "leoncarpestudios",
   "license": "MIT",
   "engines": {
@@ -19,11 +19,11 @@
     "commands": [
       {
         "command": "qoinvo.open",
-        "title": "Qoinvo: Open URL"
+        "title": "%command.open.title%"
       },
       {
         "command": "qoinvo.openDefault",
-        "title": "Qoinvo: Open dev server"
+        "title": "%command.openDefault.title%"
       }
     ],
     "keybindings": [
@@ -33,27 +33,58 @@
       }
     ],
     "configuration": {
-      "title": "Qoinvo",
+      "title": "%config.title%",
       "properties": {
         "qoinvo.path": {
           "type": "string",
           "default": "",
-          "description": "Qoinvo executable. Empty = look in the usual install locations, then PATH."
+          "description": "%config.path%"
         },
         "qoinvo.url": {
           "type": "string",
           "default": "http://localhost:3000",
-          "description": "URL opened by “Open dev server”."
+          "description": "%config.url%"
         },
         "qoinvo.detectPort": {
           "type": "boolean",
           "default": true,
-          "description": "If nothing is listening on the configured localhost port, open the first common dev-server port that is (5173, 3000, 4321, 4200, 8080…)."
+          "description": "%config.detectPort%"
         },
         "qoinvo.openOnDebug": {
           "type": "boolean",
           "default": false,
-          "description": "Open the URL when a debug session starts."
+          "description": "%config.openOnDebug%"
+        },
+        "qoinvo.language": {
+          "type": "string",
+          "default": "auto",
+          "enum": [
+            "auto",
+            "en",
+            "es",
+            "gl",
+            "fr",
+            "de",
+            "it",
+            "pt-br",
+            "zh-cn",
+            "hi",
+            "ru"
+          ],
+          "enumItemLabels": [
+            "Auto (VS Code)",
+            "English",
+            "Español",
+            "Galego",
+            "Français",
+            "Deutsch",
+            "Italiano",
+            "Português (Brasil)",
+            "中文(简体)",
+            "हिन्दी",
+            "Русский"
+          ],
+          "description": "%config.language%"
         }
       }
     }

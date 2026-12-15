@@ -68,7 +68,7 @@ describe.skipIf(process.platform === 'win32')('extension commands', () => {
     chmodSync(fake, 0o755)
 
     const commands = new Map<string, () => unknown>()
-    const settings: Record<string, unknown> = { path: fake, url: 'http://localhost:9', detectPort: false, openOnDebug: false }
+    const settings: Record<string, unknown> = { path: fake, url: 'http://localhost:9', detectPort: false, openOnDebug: false, language: 'auto' }
     const fakeVscode = {
       workspace: { getConfiguration: () => ({ get: (key: string) => settings[key] }) },
       window: {
@@ -78,6 +78,7 @@ describe.skipIf(process.platform === 'win32')('extension commands', () => {
         showErrorMessage: vi.fn(),
         showInputBox: async () => undefined
       },
+      env: { language: 'en' },
       StatusBarAlignment: { Left: 1 },
       commands: { registerCommand: (name: string, fn: () => unknown) => (commands.set(name, fn), { dispose: () => {} }) },
       debug: { onDidStartDebugSession: () => ({ dispose: () => {} }) }
@@ -99,5 +100,44 @@ describe.skipIf(process.platform === 'win32')('extension commands', () => {
       delete process.env['VSCODE_PID']
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+})
+
+describe('extension translations', () => {
+  const dir = 'vscode-extension'
+  const LOCALES = ['es', 'gl', 'fr', 'de', 'it', 'pt-br', 'zh-cn', 'hi', 'ru']
+  const read = (file: string): Record<string, string> => JSON.parse(readFileSync(`${dir}/${file}`, 'utf8'))
+  const slots = (text: string): string => [...text.matchAll(/\{\d+\}/g)].map((m) => m[0]).sort().join()
+  const manifestKeys = [...readFileSync(`${dir}/package.json`, 'utf8').matchAll(/"%([\w.]+)%"/g)].map((m) => m[1]!)
+  const runtimeKeys = [...readFileSync(`${dir}/extension.js`, 'utf8').matchAll(/\btr\('((?:[^'\\]|\\.)*)'/g)].map((m) => m[1]!.replace(/\\"/g, '"'))
+
+  it('every manifest and runtime text is translated into every language with the same {slots}', () => {
+    expect(manifestKeys.length).toBeGreaterThan(5)
+    expect(runtimeKeys.length).toBe(3)
+    const base = read('package.nls.json')
+    expect(Object.keys(base).sort()).toEqual([...new Set(manifestKeys)].sort())
+    for (const locale of LOCALES) {
+      const nls = read(`package.nls.${locale}.json`)
+      expect(Object.keys(nls).sort(), locale).toEqual(Object.keys(base).sort())
+      for (const key of Object.keys(base)) expect(nls[key]!.trim(), `${locale} ${key}`).not.toBe('')
+      const bundle = read(`l10n/bundle.l10n.${locale}.json`)
+      expect(Object.keys(bundle).sort(), locale).toEqual([...runtimeKeys].sort())
+      for (const key of runtimeKeys) expect(slots(bundle[key]!), `${locale} ${key}`).toBe(slots(key))
+    }
+  })
+
+  it('picks the language from the setting, or from the editor when it is "auto", and falls back to English', () => {
+    const text = 'Qoinvo: not an http(s) URL: {0}'
+    expect(lib.translate('auto', 'es', text, ['x'])).toBe('Qoinvo: no es una URL http(s): x')
+    expect(lib.translate('de', 'es', text, ['x'])).toBe('Qoinvo: keine http(s)-URL: x')
+    expect(lib.translate('auto', 'pt', text, ['x'])).toBe('Qoinvo: não é uma URL http(s): x')
+    expect(lib.translate('auto', 'zh-cn', text, ['x'])).toContain('http(s)')
+    expect(lib.translate('auto', 'ja', text, ['x'])).toBe('Qoinvo: not an http(s) URL: x')
+    expect(lib.translate('auto', 'es', 'unknown {0}', ['y'])).toBe('unknown y')
+  })
+
+  it('offers exactly the languages it has files for', () => {
+    const setting = JSON.parse(readFileSync(`${dir}/package.json`, 'utf8')).contributes.configuration.properties['qoinvo.language']
+    expect(setting.enum.filter((id: string) => id !== 'auto').sort()).toEqual([...LOCALES, 'en'].sort())
   })
 })
