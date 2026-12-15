@@ -72,6 +72,18 @@ export function ElementInspector({ deviceId, onClose, onSelection }: Props) {
         void loadTree().catch(() => {})
         return
       }
+      if (event.type === 'mutated') {
+        void loadTree().then((next) => {
+          setSelected((old) => {
+            if (old !== null && !pathTo(next, old)) {
+              setDetails(null)
+              return null
+            }
+            return old
+          })
+        }, () => {})
+        return
+      }
       // Stays on, so the next element is one click away.
       void inspect({ type: 'pick', on: true })
       void (async () => {

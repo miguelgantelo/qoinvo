@@ -45,3 +45,9 @@ export function externalUrl(argv: readonly string[]): string | undefined {
   const arg = argv.slice(1).find((a) => /^https?:\/\//i.test(a) && URL.canParse(a))
   return arg && new URL(arg).href
 }
+
+/** Hosts that only ever mean this machine: localhost, loopback addresses and the reserved .localhost and .test names. */
+export function isLocalDevHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '')
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host.endsWith('.localhost') || host.endsWith('.test')
+}

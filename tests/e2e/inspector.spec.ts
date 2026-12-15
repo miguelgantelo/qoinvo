@@ -105,6 +105,23 @@ test('picking an element in the page locates it in the tree', async () => {
   await expect(inspector().getByRole('treeitem', { selected: true }).last()).toContainText('id="box"')
 })
 
+test('the tree follows changes the page makes to its DOM and keeps the selection', async () => {
+  await open()
+  await treeItem('id="box"').click()
+  await expect(inspector().getByRole('treeitem', { selected: true }).last()).toContainText('id="box"')
+  await app.evaluate(async ({ BrowserWindow }) => {
+    const view = BrowserWindow.getAllWindows()[0]!.contentView.children[0] as Electron.WebContentsView
+    await view.webContents.executeJavaScript('document.getElementById("box").insertAdjacentHTML("afterend", "<p id=\\"late\\">added later</p>")')
+  })
+  await expect(treeItem('id="late"')).toBeVisible()
+  await expect(inspector().getByRole('treeitem', { selected: true }).last()).toContainText('id="box"')
+  await app.evaluate(async ({ BrowserWindow }) => {
+    const view = BrowserWindow.getAllWindows()[0]!.contentView.children[0] as Electron.WebContentsView
+    await view.webContents.executeJavaScript('document.getElementById("late").remove()')
+  })
+  await expect(treeItem('id="late"')).toHaveCount(0)
+})
+
 test('inspects the selected device viewport', async () => {
   await ui.getByRole('button', { name: 'Simulador de dispositivos' }).click()
   await ui.getByLabel('Dirección').fill(site)

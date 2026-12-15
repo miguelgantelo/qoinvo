@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { ENGINES, externalUrl, searchTemplate, toURL, validTemplate } from '../src/shared/url'
+import { ENGINES, externalUrl, isLocalDevHost, searchTemplate, toURL, validTemplate } from '../src/shared/url'
 import { openStore } from '../src/main/store'
 import { exportBookmarks, mergeBookmarks, parseBookmarks } from '../src/shared/bookmarks'
 
@@ -64,4 +64,9 @@ describe('bookmarks', () => {
     expect(parseBookmarks(exportBookmarks(list))).toEqual(list)
     expect(mergeBookmarks(list, [...list, { url: 'https://b.com/', title: 'b' }])).toHaveLength(2)
   })
+})
+
+describe('isLocalDevHost', () => {
+  test.each(['localhost', 'LOCALHOST', '127.0.0.1', '[::1]', 'app.localhost', 'shop.test'])('%s is this machine', (host: string) => expect(isLocalDevHost(host)).toBe(true))
+  test.each(['example.com', 'localhost.evil.com', 'evil-localhost', 'test', 'notlocalhost', '10.0.0.5', 'my.test.com'])('%s is not', (host: string) => expect(isLocalDevHost(host)).toBe(false))
 })

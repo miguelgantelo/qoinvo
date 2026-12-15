@@ -57,6 +57,7 @@ Nothing.
 - `npm audit`: 0 in production dependencies. 12 remain in electron-builder's tooling (`tar`, `minimatch`, `glob`); the only fix is a downgrade to electron-builder 24. They matter only when packaging untrusted archives.
 
 ## Known limitations
+- HTTPS certificate errors are accepted only for `localhost`, `127.0.0.1`, `::1`, `*.localhost` and `*.test`, so a self-signed dev server opens; any other host still shows the error.
 - Permissions: geolocation, notifications, camera/microphone, clipboard and fullscreen ask first (optionally remembered per site); everything else is denied.
 - Session restore keeps each tab's back/forward list (30 entries), scroll/page state and pinned tabs. Private tabs are not restored.
 - Private tabs use an in-memory partition, deny all permissions and are not in history; they share the process of the app and are not a privacy guarantee against the page itself.
@@ -80,7 +81,7 @@ Nothing.
   tab is not automated.
 
 ## Inspector limits
-- The tree is read on open, navigation and Refresh; later DOM mutations need Refresh.
+- The tree rereads itself about 300 ms after the page adds, removes or edits nodes (inline `style` changes are ignored, so animations do not cause constant rereads) and keeps the selection; the details of the selected node are not reread until you select it again.
 - No iframe or shadow DOM contents. Pseudo-element and pseudo-state rules are not listed.
 - Override detection is computed here and does not model @layer, @scope or :host precedence.
 - Source references are the served stylesheet name and line, or the original file and line when the stylesheet has a source map.

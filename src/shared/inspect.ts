@@ -50,7 +50,8 @@ export type InspectRequest =
   | { type: 'selector'; id: number }
   | { type: 'source'; sheet: string }
 
-export type InspectEvent = { type: 'picked'; id: number } | { type: 'changed' }
+/** `changed`: new document, start over. `mutated`: the page changed its DOM, reread the tree and keep the selection. */
+export type InspectEvent = { type: 'picked'; id: number } | { type: 'changed' } | { type: 'mutated' }
 
 // Subsets of the Chrome DevTools Protocol types that are used here.
 export interface CdpNode {

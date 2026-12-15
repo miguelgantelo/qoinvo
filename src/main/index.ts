@@ -15,7 +15,7 @@ import { Downloads, History } from './browsing'
 import icon from '../../build/icon.png?asset'
 import { capture } from './capture'
 import { DEFAULT_COLORS, validColors, type Colors } from '../shared/colors'
-import { ENGINES, externalUrl, searchTemplate, toURL, validTemplate } from '../shared/url'
+import { ENGINES, externalUrl, isLocalDevHost, searchTemplate, toURL, validTemplate } from '../shared/url'
 import { parseWorkspace } from '../shared/workspace'
 import { parseRelease } from '../shared/update'
 import { Devices } from './devices'
@@ -195,6 +195,11 @@ app.whenReady().then(async () => {
     )
   guard(session.defaultSession)
   signIn(session.defaultSession)
+  // Dev servers often use a self-signed certificate; accept those only for hosts that mean this machine.
+  app.on('certificate-error', (event, _contents, url, _error, _certificate, callback) => {
+    event.preventDefault()
+    callback(URL.canParse(url) && isLocalDevHost(new URL(url).hostname))
+  })
   app.on('session-created', (ses) => {
     guard(ses)
     signIn(ses)

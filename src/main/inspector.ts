@@ -36,6 +36,8 @@ const SELECTOR = `function () {
   }
   return parts.join(' > ')
 }`
+const MUTATIONS = new Set(['DOM.childNodeInserted', 'DOM.childNodeRemoved', 'DOM.attributeModified', 'DOM.attributeRemoved', 'DOM.characterDataModified'])
+const MUTATION_DELAY_MS = 300
 const LINE = { r: 124, g: 92, b: 255, a: 1 }
 const FLEX = { containerBorder: { color: LINE }, itemSeparator: { color: LINE, pattern: 'dashed' } }
 const GRID = { gridBorderColor: LINE, rowLineColor: LINE, columnLineColor: LINE, showLineNames: true, showPositiveLineNumbers: true }
@@ -46,6 +48,7 @@ export class Inspector {
   private sheets = new Map<string, { name: string; url: string; owner?: number; map?: CssMap | null }>()
   private overlays = { flex: new Set<number>(), grid: new Set<number>() }
   private dispose = (): void => {}
+  private mutation: ReturnType<typeof setTimeout> | undefined
 
   constructor(private readonly emit: (event: InspectEvent) => void) {}
 
@@ -88,6 +91,11 @@ export class Inspector {
         if (sourceMapURL) void loadCssMap(sourceURL || target.getURL(), sourceMapURL, async (url) => (await target.session.fetch(url)).text()).then((map) => (sheet.map = map))
       }
       if (method === 'Overlay.inspectNodeRequested') this.emit({ type: 'picked', id: params.backendNodeId })
+      if (MUTATIONS.has(method) && !(method.startsWith('DOM.attribute') && params.name === 'style')) {
+        // One event per burst; inline style changes are skipped because animations and this panel's own edits make them constant.
+        clearTimeout(this.mutation)
+        this.mutation = setTimeout(() => this.emit({ type: 'mutated' }), MUTATION_DELAY_MS)
+      }
       if (method === 'DOM.documentUpdated') {
         this.overlays.flex.clear()
         this.overlays.grid.clear()
@@ -102,6 +110,7 @@ export class Inspector {
     target.on('did-finish-load', onLoad)
     target.once('destroyed', onDestroyed)
     this.dispose = () => {
+      clearTimeout(this.mutation)
       cdp.removeListener('message', onMessage)
       target.removeListener('did-finish-load', onLoad)
       target.removeListener('destroyed', onDestroyed)
