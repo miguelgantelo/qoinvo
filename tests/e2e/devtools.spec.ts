@@ -272,6 +272,26 @@ test('the source viewer sets and removes a breakpoint from a line number', async
   await expect(debug().getByRole('list', { name: 'Puntos de parada' })).toBeHidden()
 })
 
+test('bookmark sync writes an encrypted file and merges it back', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'devbrowser-sync-'))
+  await app.evaluate(({ dialog }, dir) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] })
+  }, folder)
+  await ui.getByRole('button', { name: 'Ajustes' }).click()
+  await ui.getByRole('button', { name: 'Elegir carpeta…' }).click()
+  await expect(ui.getByText(folder)).toBeVisible()
+  await ui.getByLabel('Frase de cifrado').fill('correct horse')
+  await ui.getByRole('button', { name: 'Sincronizar ahora' }).click()
+  await expect(ui.getByRole('status').filter({ hasText: 'Sincronizado' })).toBeVisible()
+  const file = join(folder, 'qoinvo-sync.enc')
+  expect(existsSync(file)).toBe(true)
+  expect(readFileSync(file, 'utf8')).not.toContain('http')
+  await ui.getByLabel('Frase de cifrado').fill('another phrase')
+  await ui.getByRole('button', { name: 'Sincronizar ahora' }).click()
+  await expect(ui.getByText('Frase incorrecta o archivo dañado')).toBeVisible()
+  rmSync(folder, { recursive: true })
+})
+
 test('saved passwords never reach the interface, only the clipboard (when the system has a keychain)', async () => {
   await ui.getByRole('button', { name: 'Ajustes' }).click()
   const { available } = (await ui.evaluate(() => window.browser.call('passwords'))) as { available: boolean }

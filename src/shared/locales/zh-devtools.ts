@@ -197,4 +197,13 @@ export const ZH_DEVTOOLS: readonly Pair[] = [
   [`Código fuente`, `源代码`],
   [`Elige un archivo`, `选择文件`],
   [`Pulsa un número de línea para poner o quitar un punto de parada.`, `点击行号可设置或移除断点。`],
+  [`Sincronizar marcadores`, `同步书签`],
+  [`Los marcadores se cifran con tu frase antes de salir de este equipo. Pon la carpeta en Syncthing, Dropbox o similar y repite en tus otros equipos.`, `书签在离开这台电脑之前会用你的口令加密。把文件夹放进 Syncthing、Dropbox 或类似工具,并在其他电脑上重复此操作。`],
+  [`Elegir carpeta…`, `选择文件夹…`],
+  [`Frase de cifrado`, `加密口令`],
+  [`Sincronizar ahora`, `立即同步`],
+  [`Sincronizado: {n} marcadores nuevos`, `已同步:新增 {n} 个书签`],
+  [`Elige una carpeta primero`, `请先选择文件夹`],
+  [`Usa una frase de al menos {n} caracteres`, `请使用至少 {n} 个字符的口令`],
+  [`Frase incorrecta o archivo dañado`, `口令错误或文件已损坏`],
 ]

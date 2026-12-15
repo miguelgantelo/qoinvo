@@ -26,6 +26,7 @@ import { Tabs, type TabHistory } from './tabs'
 import { fieldMenu, pageMenu } from './pageMenu'
 import { getLanguage, isLanguage, languageFor, setLanguage, tr } from '../shared/i18n'
 import { Vault } from './vault'
+import { MIN_PASSPHRASE, SYNC_FILE, seal, unseal } from './sync'
 import { cleanProfileName, profileFromArgs } from '../shared/profiles'
 import { READER_SCRIPT } from '../shared/reader'
 import * as devtools from './devtools'
@@ -563,6 +564,25 @@ app.whenReady().then(async () => {
       if (!filePath) return false
       writeFileSync(filePath, exportBookmarks(bookmarks), 'utf8')
       return true
+    },
+    syncFolder: () => store.get('syncDir', ''),
+    chooseSyncFolder: async () => {
+      const { filePaths } = await dialog.showOpenDialog(window, { properties: ['openDirectory', 'createDirectory'] })
+      if (filePaths[0]) store.set('syncDir', filePaths[0])
+      return store.get('syncDir', '')
+    },
+    syncBookmarks: (passphrase) => {
+      const dir = store.get('syncDir', '')
+      if (!dir) throw new Error(tr('Elige una carpeta primero'))
+      if (typeof passphrase !== 'string' || passphrase.length < MIN_PASSPHRASE) throw new Error(tr('Usa una frase de al menos {n} caracteres', { n: MIN_PASSPHRASE }))
+      const file = join(dir, SYNC_FILE)
+      const merged = existsSync(file) ? mergeBookmarks(bookmarks, unseal(readFileSync(file, 'utf8'), passphrase)) : bookmarks
+      writeFileSync(file, seal(merged, passphrase), 'utf8')
+      const added = merged.length - bookmarks.length
+      bookmarks = merged
+      store.set('bookmarks', bookmarks)
+      publish()
+      return added
     },
     copyText: (text) => clipboard.writeText(text),
     checkUpdate: async () => {

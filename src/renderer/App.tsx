@@ -1,3 +1,4 @@
+import { SyncSettings } from './SyncSettings'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, Bot, Bug, Code, Eraser, FolderCode, House, MonitorSmartphone, Plus, Puzzle, RotateCw, Search, Settings, SquareDashedMousePointer, Star, VenetianMask, Volume2, VolumeX, X } from 'lucide-react'
 import { ExtensionsPanel } from './ExtensionsPanel'
@@ -743,6 +744,7 @@ function SettingsPanel({ state }: { state: State }) {
         </div>
         <p className="text-muted">{tr('Guardada:')} {state.home}</p>
       </form>
+      <SyncSettings />
       <div className="grid gap-2">
         <h2 className="font-medium">{tr("Datos")}</h2>
         <div className="flex flex-wrap gap-2">

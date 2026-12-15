@@ -179,6 +179,11 @@ export interface Services {
   /** Asks for a bookmarks HTML file (Chrome, Firefox, Edge… export it) and merges it. Returns how many were added. */
   importBookmarks(): number
   exportBookmarks(): boolean
+  /** Folder where the encrypted bookmarks file lives ('' if none); a folder that Syncthing, Dropbox or similar keeps in step. */
+  syncFolder(): string
+  chooseSyncFolder(): string
+  /** Merges the encrypted file of the sync folder into the bookmarks and writes it back. Returns how many were added. */
+  syncBookmarks(passphrase: string): number
   saveFile(name: string, content: string, base64: boolean): boolean
   copyText(text: string): void
   /** Asks GitHub for the latest published release. Sends nothing about the user or their browsing. */
