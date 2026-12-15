@@ -363,6 +363,59 @@ const STEP_LABELS: [DebugStep, string][] = [
   ['out', 'Salir']
 ]
 
+const MAX_LINES = 3000
+
+/** Source of a loaded script; a click on a line number sets or removes a breakpoint there. */
+function Source({ state, run }: { state: DebugState; run: (work: Promise<DebugState>) => void }) {
+  const [files, setFiles] = useState<string[]>([])
+  const [file, setFile] = useState('')
+  const [text, setText] = useState('')
+  const [error, setError] = useState('')
+  const refresh = () => void services.debugScripts().then(setFiles, () => {})
+
+  useEffect(() => {
+    if (state.enabled) refresh()
+  }, [state.enabled])
+
+  const open = (url: string) => {
+    setFile(url)
+    setText('')
+    setError('')
+    if (url) void services.scriptSource(url).then(setText, (reason) => setError(errorText(reason)))
+  }
+  const toggle = (line: number) => {
+    const set = state.breakpoints.find((b) => b.url === file && b.line === line)
+    run(set ? services.removeBreakpoint(set.id) : services.addBreakpoint(file, line))
+  }
+  const lines = text.split('\n')
+
+  return (
+    <div className="grid gap-1">
+      <select aria-label={tr("Código fuente")} value={file} onFocus={refresh} onChange={(e) => open(e.target.value)} className={`${field} font-mono`}>
+        <option value="">{tr("Elige un archivo")}</option>
+        {files.map((f) => <option key={f} value={f}>{f}</option>)}
+      </select>
+      {error && <p role="alert" className="text-red-600">{error}</p>}
+      {text && (
+        <>
+          <p className="text-muted">{tr("Pulsa un número de línea para poner o quitar un punto de parada.")}</p>
+          <pre aria-label={tr("Código fuente")} className="max-h-64 overflow-auto rounded-md border border-line font-mono text-xs">
+            {lines.slice(0, MAX_LINES).map((code, i) => {
+              const on = state.breakpoints.some((b) => b.url === file && b.line === i + 1)
+              return (
+                <div key={i} className="flex">
+                  <button type="button" aria-label={`Punto en línea ${i + 1}`} aria-pressed={on} onClick={() => toggle(i + 1)} className={`w-12 shrink-0 pr-2 text-right ${on ? 'bg-accent text-white' : 'text-muted hover:bg-line'}`}>{i + 1}</button>
+                  <code className="whitespace-pre pl-2">{code}</code>
+                </div>
+              )
+            })}
+          </pre>
+        </>
+      )}
+    </div>
+  )
+}
+
 /** Pause the page on `debugger;`, on errors or at a file and line, look at the call stack and local variables, and step. */
 export function Debugger() {
   const [state, setState] = useState<DebugState>(NO_DEBUG)
@@ -411,6 +464,7 @@ export function Debugger() {
           {tr("Añadir punto de parada")}
         </button>
       </div>
+      {state.enabled && <Source state={state} run={run} />}
       {state.breakpoints.length > 0 && (
         <ul aria-label={tr("Puntos de parada")} className="grid gap-1 font-mono text-xs">
           {state.breakpoints.map((b) => (

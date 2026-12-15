@@ -257,6 +257,21 @@ test('a breakpoint at a file and line pauses the script there', async () => {
   await expect(debug().getByRole('list', { name: 'Puntos de parada' })).toBeHidden()
 })
 
+test('the source viewer sets and removes a breakpoint from a line number', async () => {
+  await tabButton('Depurador').click()
+  const activate = debug().getByRole('button', { name: 'Activar depurador' })
+  if (await activate.isVisible()) await activate.click()
+  const files = debug().getByLabel('Código fuente').first()
+  await files.focus()
+  const url = await files.locator('option:not([value=""])').first().getAttribute('value')
+  await files.selectOption(url!)
+  await expect(debug().getByRole('button', { name: 'Punto en línea 2' })).toBeVisible()
+  await debug().getByRole('button', { name: 'Punto en línea 2' }).click()
+  await expect(debug().getByRole('list', { name: 'Puntos de parada' })).toContainText(`${url}:2`)
+  await debug().getByRole('button', { name: 'Punto en línea 2' }).click()
+  await expect(debug().getByRole('list', { name: 'Puntos de parada' })).toBeHidden()
+})
+
 test('saved passwords never reach the interface, only the clipboard (when the system has a keychain)', async () => {
   await ui.getByRole('button', { name: 'Ajustes' }).click()
   const { available } = (await ui.evaluate(() => window.browser.call('passwords'))) as { available: boolean }

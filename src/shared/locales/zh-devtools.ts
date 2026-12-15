@@ -193,4 +193,8 @@ export const ZH_DEVTOOLS: readonly Pair[] = [
   [`Mis medidas`, `我的尺寸`],
   [`iPad y tablets`, `iPad 和平板`],
   [`Firefox (escritorio)`, `Firefox（桌面版）`],
+  [`Ese archivo no está cargado en la página`, `该文件未在页面中加载`],
+  [`Código fuente`, `源代码`],
+  [`Elige un archivo`, `选择文件`],
+  [`Pulsa un número de línea para poner o quitar un punto de parada.`, `点击行号可设置或移除断点。`],
 ]

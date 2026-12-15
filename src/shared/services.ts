@@ -150,6 +150,9 @@ export interface Services {
   openProfile(name: string): void
   debuggerState(): DebugState
   setDebugger(exceptions: 'none' | 'uncaught' | 'all'): DebugState
+  /** Addresses of the scripts the page has loaded since the debugger was turned on. */
+  debugScripts(): string[]
+  scriptSource(url: string): string
   addBreakpoint(url: string, line: number): DebugState
   removeBreakpoint(id: string): DebugState
   stepDebugger(step: DebugStep): DebugState

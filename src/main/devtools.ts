@@ -180,12 +180,14 @@ export const lastProfileJson = (): string => {
 
 interface DebugInternal extends DebugState {
   listening: boolean
+  /** Scripts the page has loaded, by address, so the interface can show their source. */
+  scripts: Map<string, string>
 }
 const debuggers = new WeakMap<WebContents, DebugInternal>()
 const debugOf = (contents: WebContents): DebugInternal => {
   const found = debuggers.get(contents)
   if (found) return found
-  const fresh: DebugInternal = { ...NO_DEBUG, breakpoints: [], listening: false }
+  const fresh: DebugInternal = { ...NO_DEBUG, breakpoints: [], listening: false, scripts: new Map() }
   debuggers.set(contents, fresh)
   return fresh
 }
@@ -236,6 +238,7 @@ export async function setDebugger(contents: WebContents, exceptions: unknown): P
     cdp.on('message', (_event, method, params) => {
       if (method === 'Debugger.paused') void onPaused(contents, params).catch(() => {})
       if (method === 'Debugger.resumed') state.paused = null
+      if (method === 'Debugger.scriptParsed' && /^(https?|file):/.test(params.url)) state.scripts.set(params.url, params.scriptId)
     })
   }
   await cdp.sendCommand('Debugger.enable')
@@ -243,6 +246,18 @@ export async function setDebugger(contents: WebContents, exceptions: unknown): P
   state.enabled = true
   state.exceptions = mode
   return debugState(contents)
+}
+
+export const debugScripts = (contents?: WebContents): string[] => (contents ? [...debugOf(contents).scripts.keys()].sort() : [])
+
+const SOURCE_LIMIT = 500_000
+
+/** Source of a script the page loaded, cut at 500 000 characters. */
+export async function scriptSource(contents: WebContents, url: string): Promise<string> {
+  const id = debugOf(contents).scripts.get(url)
+  if (!id) throw new Error(tr('Ese archivo no está cargado en la página'))
+  const { scriptSource: text } = (await contents.debugger.sendCommand('Debugger.getScriptSource', { scriptId: id })) as { scriptSource: string }
+  return text.slice(0, SOURCE_LIMIT)
 }
 
 export async function addBreakpoint(contents: WebContents, url: string, line: number): Promise<DebugState> {
