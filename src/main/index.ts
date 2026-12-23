@@ -3,6 +3,7 @@ import { app, BrowserWindow, clipboard, safeStorage, dialog, ipcMain, Menu, nati
 import { spawn } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import type { MenuAction } from '../shared/ipc'
 import type { Handlers } from '../shared/services'
 import { Ai } from './ai'
@@ -152,7 +153,11 @@ app.whenReady().then(async () => {
   window.webContents.on('context-menu', (_event, params) => fieldMenu(params))
   const tabs = new Tabs(window, () => publish(), (contents, isPrivate) => {
     logs.monitor(contents)
-    contents.on('context-menu', (_event, params) => pageMenu(contents, params, (url) => tabs.open(url, isPrivate)))
+    contents.on('context-menu', (_event, params) => pageMenu(contents, params, {
+      open: (url) => tabs.open(url, isPrivate),
+      openPrivate: (url) => tabs.open(url, true),
+      searchUrl: (text) => tabs.searchTemplate.replace('%s', encodeURIComponent(text))
+    }))
     const visit = () => history.add(contents.getURL(), contents.getTitle())
     contents.on('zoom-changed', () => rememberZoom(contents))
     contents.on('dom-ready', () => {
@@ -254,6 +259,12 @@ app.whenReady().then(async () => {
     focusAddress()
   }
 
+  const openFile = (): void => {
+    void dialog.showOpenDialog(window, { properties: ['openFile'] }).then(({ filePaths }) => {
+      if (filePaths[0]) tabs.open(pathToFileURL(filePaths[0]).href)
+    })
+  }
+
   function run(command: Command): void {
     const contents = tabs.contents
     switch (command.type) {
@@ -330,6 +341,9 @@ app.whenReady().then(async () => {
         found = ''
         return publish()
       case 'showDownload': return downloads.show(command.id)
+      case 'download':
+        downloads.control(command.id, command.action)
+        return publish()
       case 'clearDownloads':
         downloads.clear()
         return publish()
@@ -648,6 +662,13 @@ app.whenReady().then(async () => {
           item('Pestaña anterior', 'Ctrl+Shift+Tab', () => tabs.cycle(-1)),
           item('Ir a la barra de direcciones', 'CmdOrCtrl+L', focusAddress),
           item('Recargar', 'CmdOrCtrl+R', () => run({ type: 'reload' })),
+          item('Recargar', 'F5', () => run({ type: 'reload' })),
+          item('Recargar sin caché', 'CmdOrCtrl+Shift+R', () => tabs.contents?.reloadIgnoringCache()),
+          item('Abrir archivo…', 'CmdOrCtrl+O', openFile),
+          item('Pestaña siguiente', 'CmdOrCtrl+PageDown', () => tabs.cycle(1)),
+          item('Pestaña anterior', 'CmdOrCtrl+PageUp', () => tabs.cycle(-1)),
+          // Ctrl+1…8 pick that tab, Ctrl+9 the last one, as in other browsers.
+          ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ label: `${n}`, accelerator: `CmdOrCtrl+${n}`, visible: false, click: () => tabs.activateAt(n === 9 ? -1 : n - 1) })),
           item('Atrás', 'Alt+Left', () => run({ type: 'back' })),
           item('Adelante', 'Alt+Right', () => run({ type: 'forward' })),
           item('DevTools de la página', 'F12', () => run({ type: 'devtools' })),

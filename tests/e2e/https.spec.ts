@@ -37,3 +37,17 @@ test('a self-signed https dev server on localhost opens without a certificate er
   await ui.getByLabel('Dirección').press('Enter')
   await expect(ui.getByRole('tab')).toHaveText(['TLS local'])
 })
+
+test('the device simulator also shows a self-signed https dev server', async () => {
+  await ui.getByRole('button', { name: 'Simulador de dispositivos' }).click()
+  await ui.getByLabel('Dirección').fill(`https://localhost:${port}/`)
+  await ui.getByLabel('Dirección').press('Enter')
+  await expect
+    .poll(() =>
+      app.evaluate(async ({ webContents }) => {
+        const guests = webContents.getAllWebContents().filter((c) => c.getType() === 'webview')
+        return Promise.all(guests.map((g) => g.executeJavaScript('document.title')))
+      })
+    )
+    .toEqual(['TLS local', 'TLS local'])
+})

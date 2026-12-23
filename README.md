@@ -38,7 +38,7 @@ npm run test:e2e
 
 Shortcuts: Ctrl+K command palette, Ctrl+Shift+C inspector, Ctrl+Shift+J debug panel,
 Ctrl+T/W/L/R, Ctrl+Tab, Ctrl+Shift+N private tab, Ctrl+U view source, Ctrl+S save page,
-Alt+Left/Right, F12. Zoom: Ctrl + wheel, Ctrl +/-/0 (remembered per site). Settings: theme, search
+Alt+Left/Right, F12, Ctrl+1…9 (pick tab), Ctrl+O (open file), F5, Ctrl+Shift+R (reload without cache). Zoom: Ctrl + wheel, Ctrl +/-/0 (remembered per site). Settings: theme, search
 engine, and interface colours (presets or free pickers).
 
 Device workspace shows one device at a time (frame, island, safe areas); "Compare all" shows every

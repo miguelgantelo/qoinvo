@@ -171,6 +171,12 @@ export class Tabs {
     this.activate(this.entries.at((index + step) % this.entries.length)!.id)
   }
 
+  /** -1 is the last tab. */
+  activateAt(index: number): void {
+    const entry = this.entries.at(index)
+    if (entry) this.activate(entry.id)
+  }
+
   navigate(input: string): void {
     const entry = this.active()
     if (entry) this.load(entry, toURL(input, this.searchTemplate))

@@ -58,7 +58,10 @@ export interface Download {
   name: string
   percent: number
   state: 'progressing' | 'completed' | 'cancelled' | 'interrupted'
+  paused: boolean
 }
+
+export type DownloadAction = 'pause' | 'resume' | 'cancel'
 
 export interface Bookmark {
   url: string
@@ -79,6 +82,7 @@ export type Command =
   | { type: 'group'; id: number; group: string }
   | { type: 'findStop' | 'clearDownloads' | 'clearHistory' | 'clearData' | 'clearCache' | 'reopen' | 'print' | 'pdf' | 'viewSource' | 'savePage' | 'copyUrl' | 'reader' }
   | { type: 'showDownload'; id: number }
+  | { type: 'download'; id: number; action: DownloadAction }
   | { type: 'pin' | 'mute' | 'duplicate' | 'closeOthers' | 'closeRight' | 'tabMenu'; id: number }
   | { type: 'moveTab'; id: number; to: number }
   | { type: 'removeBookmark' | 'removeHistory'; url: string }

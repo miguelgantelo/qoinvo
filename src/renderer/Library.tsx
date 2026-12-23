@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Trash2, X } from 'lucide-react'
+import { Pause, Play, Trash2, X } from 'lucide-react'
 import type { Bookmark, Download } from '../shared/ipc'
 import { services } from '../shared/services'
 import { useEffect } from 'react'
@@ -27,12 +27,12 @@ export function Library({ view, onView, bookmarks, downloads, onClose }: Props) 
   }, [view])
 
   const match = (text: string): boolean => text.toLowerCase().includes(query.toLowerCase())
-  const rows =
+  const rows: { key: string; title: string; hint: string; open: string; remove: () => void; download?: Download }[] =
     view === 'history'
       ? visits.filter((v) => match(v.title + v.url)).map((v) => ({ key: v.url, title: v.title, hint: v.url, open: v.url, remove: () => { run({ type: 'removeHistory', url: v.url }); setVisits((all) => all.filter((x) => x.url !== v.url)) } }))
       : view === 'bookmarks'
         ? bookmarks.filter((b) => match(b.title + b.url)).map((b) => ({ key: b.url, title: b.title, hint: b.url, open: b.url, remove: () => run({ type: 'removeBookmark', url: b.url }) }))
-        : downloads.filter((d) => match(d.name)).map((d) => ({ key: String(d.id), title: d.name, hint: d.state === 'progressing' ? `${d.percent}%` : tr(STATES[d.state]), open: '', remove: () => d.state === 'completed' && run({ type: 'showDownload', id: d.id }) }))
+        : downloads.filter((d) => match(d.name)).map((d) => ({ key: String(d.id), title: d.name, hint: d.paused ? `${tr('En pausa')} · ${d.percent}%` : d.state === 'progressing' ? `${d.percent}%` : tr(STATES[d.state]), download: d, open: '', remove: () => d.state === 'completed' && run({ type: 'showDownload', id: d.id }) }))
 
   return (
     <aside aria-label={tr("Biblioteca")} className="flex w-80 shrink-0 flex-col border-l border-line bg-surface">
@@ -55,6 +55,16 @@ export function Library({ view, onView, bookmarks, downloads, onClose }: Props) 
               <span className="block truncate">{row.title}</span>
               <span className="block truncate text-muted">{row.hint}</span>
             </button>
+            {row.download?.state === 'progressing' && (
+              <>
+                <button type="button" aria-label={row.download!.paused ? tr('Reanudar') : tr('Pausar')} title={row.download!.paused ? tr('Reanudar') : tr('Pausar')} onClick={() => run({ type: 'download', id: row.download!.id, action: row.download!.paused ? 'resume' : 'pause' })} className="grid size-6 place-items-center rounded hover:bg-surface">
+                  {row.download!.paused ? <Play size={13} /> : <Pause size={13} />}
+                </button>
+                <button type="button" aria-label={tr('Cancelar')} title={tr('Cancelar')} onClick={() => run({ type: 'download', id: row.download!.id, action: 'cancel' })} className="mr-1 grid size-6 place-items-center rounded hover:bg-surface">
+                  <X size={13} />
+                </button>
+              </>
+            )}
             {view !== 'downloads' && (
               <button type="button" aria-label={tr('Quitar {name}', { name: row.title })} onClick={row.remove} className="mr-1 grid size-6 place-items-center rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100">
                 <Trash2 size={13} />

@@ -1,5 +1,5 @@
 import { shell, type DownloadItem, type Session } from 'electron'
-import type { Download } from '../shared/ipc'
+import type { Download, DownloadAction } from '../shared/ipc'
 import type { openStore } from './store'
 
 const LIMIT = 1000
@@ -52,8 +52,17 @@ export class Downloads {
       id,
       name: item.getFilename(),
       percent: item.getTotalBytes() ? Math.round((item.getReceivedBytes() / item.getTotalBytes()) * 100) : 0,
-      state: item.getState()
+      state: item.getState(),
+      paused: item.isPaused()
     }))
+  }
+
+  control(id: number, action: DownloadAction): void {
+    const item = this.items.find((d) => d.id === id)?.item
+    if (!item || item.getState() === 'completed') return
+    if (action === 'pause') item.pause()
+    else if (action === 'resume') item.resume()
+    else if (action === 'cancel') item.cancel()
   }
 
   /** The UI names a download by id, never by path. */
