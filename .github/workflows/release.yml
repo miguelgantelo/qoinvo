@@ -17,8 +17,10 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
           cache: npm
@@ -30,3 +32,20 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      # A Linux package that switches the Chromium sandbox off must never be published.
+      - if: runner.os == 'Linux'
+        run: |
+          ./release/*.AppImage --appimage-extract '*.desktop'
+          ! grep -- --no-sandbox squashfs-root/*.desktop
+
+  checksums:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release download "$GITHUB_REF_NAME" --dir files
+          cd files && rm -f SHA256SUMS.txt && sha256sum * > ../SHA256SUMS.txt && cd ..
+          gh release upload "$GITHUB_REF_NAME" SHA256SUMS.txt --clobber

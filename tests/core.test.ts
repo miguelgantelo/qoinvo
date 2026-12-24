@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { ENGINES, externalUrl, isLocalDevHost, searchTemplate, toURL, validTemplate } from '../src/shared/url'
+import { ENGINES, allLoopback, externalUrl, isLocalDevHost, searchTemplate, toURL, validTemplate } from '../src/shared/url'
 import { openStore } from '../src/main/store'
 import { exportBookmarks, mergeBookmarks, parseBookmarks } from '../src/shared/bookmarks'
 
@@ -64,6 +64,12 @@ describe('bookmarks', () => {
     expect(parseBookmarks(exportBookmarks(list))).toEqual(list)
     expect(mergeBookmarks(list, [...list, { url: 'https://b.com/', title: 'b' }])).toHaveLength(2)
   })
+})
+
+test('a .test name is trusted only when it resolves to this machine', () => {
+  expect(allLoopback(['127.0.0.1', '::1', '::ffff:127.0.0.1'])).toBe(true)
+  expect(allLoopback(['127.0.0.1', '10.0.0.5'])).toBe(false)
+  expect(allLoopback([])).toBe(false)
 })
 
 describe('isLocalDevHost', () => {

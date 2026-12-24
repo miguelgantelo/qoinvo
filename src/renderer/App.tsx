@@ -751,7 +751,7 @@ function SettingsPanel({ state }: { state: State }) {
           {(
             [
               [tr('Borrar historial'), () => browser.run({ type: 'clearHistory' }), tr('Historial borrado')],
-              [tr('Borrar cookies y caché'), () => browser.run({ type: 'clearData' }), tr('Cookies y caché borrados')],
+              [tr('Borrar datos de navegación'), () => browser.run({ type: 'clearData' }), tr('Datos de navegación borrados')],
               [tr('Importar marcadores…'), importBookmarks, ''],
               [tr('Exportar marcadores…'), () => void services.exportBookmarks().then((saved) => saved && setNote(tr('Marcadores exportados'))), ''],
               [tr('Buscar actualizaciones'), checkUpdate, '']

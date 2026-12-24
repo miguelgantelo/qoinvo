@@ -174,6 +174,9 @@ test('a popup opened from a private tab is private too, and permission checks ar
 
     await app.evaluate(async ({ webContents }, url) => {
       const page = webContents.getAllWebContents().find((w) => w.getType() === 'window' && w.getURL() === url)
+      // Popups need a real click or key press first.
+      page!.sendInputEvent({ type: 'keyDown', keyCode: 'Shift' })
+      await new Promise((resolve) => setTimeout(resolve, 200))
       await page!.executeJavaScript(`window.open(${JSON.stringify(url + 'popup')})`, true)
     }, site)
     await expect.poll(async () => (await state()).tabs.length).toBe(3)

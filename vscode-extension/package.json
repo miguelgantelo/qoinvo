@@ -36,6 +36,7 @@
       "title": "%config.title%",
       "properties": {
         "qoinvo.path": {
+          "scope": "machine",
           "type": "string",
           "default": "",
           "description": "%config.path%"

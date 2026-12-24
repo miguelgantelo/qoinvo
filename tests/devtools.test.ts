@@ -52,6 +52,11 @@ describe('HAR export', () => {
   })
 })
 
+it('keeps credentials out of the HAR', () => {
+  const har = toHar([entry({ requestHeaders: { Authorization: 'Bearer abc', Cookie: 'sid=abc' }, responseHeaders: { 'set-cookie': 'sid=abc' } })], '1')
+  expect(har).not.toContain('abc')
+})
+
 describe('emulation settings', () => {
   it('starts with everything off', () => {
     expect(isEmulating(NO_EMULATION)).toBe(false)

@@ -11,7 +11,12 @@ import { tr } from '../shared/i18n'
 
 const exec = promisify(execFile)
 const fingerprint = ({ file, before, after }: Preview): string => createHash('sha256').update(JSON.stringify([file, before, after])).digest('hex')
-const SECRET = /^(\.env|\.npmrc|\.netrc|id_rsa|id_ed25519)|\.(pem|key|p12|pfx)$/i
+const SECRET = /^(\.env|\.npmrc|\.netrc|\.pypirc|\.git-credentials|\.dev\.vars|id_(rsa|dsa|ecdsa|ed25519)|credentials(\.json)?$)|\.(pem|key|p12|pfx)$/i
+/** Keys that make git run a program. From the repository's own config they are attacker input: an unzipped folder carries its .git/config. */
+const RUNS_A_PROGRAM = /^(filter\..+\.(clean|smudge|process)|gpg(\..+)?\.program|gpg\.ssh\.defaultkeycommand|hook\..+\.command)$/i
+const GPG_DEFAULTS: Record<string, string> = { 'gpg.program': 'gpg', 'gpg.openpgp.program': 'gpg', 'gpg.ssh.program': 'ssh-keygen', 'gpg.x509.program': 'gpgsm' }
+/** Always off, whatever the config says: hooks, file watcher, lazy fetches. */
+const SAFE_GIT: [string, string][] = [['core.fsmonitor', 'false'], ['core.hooksPath', '/dev/null'], ['log.showSignature', 'false'], ['protocol.allow', 'never']]
 const SKIP = new Set(['node_modules', '.git', 'dist', 'out', 'build', '.next', '.nuxt', 'coverage'])
 const OUTPUT_LIMIT = 100_000
 const FILE_LIMIT = 2_000
@@ -52,18 +57,17 @@ export class Projects {
   /** Resolves a path and refuses anything outside the open project, symlinks included. */
   private inside(file: string): string {
     if (!this.root) throw new Error(tr('No hay ningún proyecto abierto'))
-    const outside = (path: string): boolean => {
-      const rel = relative(this.root!, path)
-      return rel.startsWith('..') || isAbsolute(rel)
-    }
     // Checked before touching the disk: a path outside the project must not even be looked up.
-    const wanted = resolve(this.root, file)
-    if (outside(wanted)) throw new Error(tr('El archivo está fuera del proyecto'))
-    const full = realpathSync(wanted)
-    if (outside(full)) throw new Error(tr('El archivo está fuera del proyecto'))
+    const full = realpathSync(this.allowed(resolve(this.root, file)))
+    return this.allowed(full)
+  }
+
+  /** The rules on the path itself, which also apply to files that no longer exist. */
+  private allowed(full: string): string {
     const rel = relative(this.root, full)
-    // Writing there could plant hooks that git later executes.
-    if (rel.split(sep).includes('.git')) throw new Error(tr('Se rechaza tocar los archivos internos de git'))
+    if (rel.startsWith('..') || isAbsolute(rel)) throw new Error(tr('El archivo está fuera del proyecto'))
+    // Writing there could plant hooks that git later executes. Any case: macOS and Windows ignore it.
+    if (rel.toLowerCase().split(sep).includes('.git')) throw new Error(tr('Se rechaza tocar los archivos internos de git'))
     if (SECRET.test(basename(full))) throw new Error(tr('Se rechaza abrir un archivo que puede contener secretos'))
     return full
   }
@@ -175,13 +179,27 @@ export class Projects {
 
   private async git(...args: string[]): Promise<string> {
     if (!this.root) throw new Error(tr('No hay ningún proyecto abierto'))
-    const { stdout } = await exec('git', args, { cwd: this.root, maxBuffer: 5_000_000 })
-    return stdout
+    const run = async (argv: string[], overrides: [string, string][]): Promise<string> => {
+      // Overrides go through the environment: unlike "-c key=value" it cannot be fooled by a "=" inside a key.
+      const env: NodeJS.ProcessEnv = { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_CONFIG_COUNT: String(overrides.length) }
+      overrides.forEach(([key, value], i) => Object.assign(env, { [`GIT_CONFIG_KEY_${i}`]: key, [`GIT_CONFIG_VALUE_${i}`]: value }))
+      return (await exec('git', argv, { cwd: this.root, env, maxBuffer: 5_000_000 })).stdout
+    }
+    // Reading the config runs nothing. The user's own global settings (git-lfs, signing) stay as they are.
+    const listed = (await run(['config', '--show-scope', '--name-only', '-z', '--list'], SAFE_GIT).catch(() => '')).split('\0')
+    const overrides = [...SAFE_GIT]
+    for (let i = 0; i + 1 < listed.length; i += 2) {
+      const [scope, key] = [listed[i]!, listed[i + 1]!]
+      if ((scope !== 'local' && scope !== 'worktree') || !RUNS_A_PROGRAM.test(key)) continue
+      overrides.push([key, GPG_DEFAULTS[key] ?? ''])
+      if (key.startsWith('filter.')) overrides.push([key.replace(/[^.]+$/, 'required'), 'false'])
+    }
+    return run(args, overrides)
   }
 
   async gitStatus(): Promise<GitStatus | null> {
     try {
-      const [head, ...lines] = (await this.git('status', '--porcelain=v1', '-b', '-uall')).split('\n').filter(Boolean)
+      const [head, ...lines] = (await this.git('status', '--porcelain=v1', '-b', '-uall', '--ignore-submodules=all')).split('\n').filter(Boolean)
       const log = await this.git('log', '--oneline', '-20').catch(() => '')
       return {
         branch: head!.replace(/^## (No commits yet on )?/, '').split('...')[0]!,
@@ -194,7 +212,13 @@ export class Projects {
   }
 
   async gitDiff(file: string): Promise<string> {
-    const diff = await this.git('diff', 'HEAD', '--', file).catch(() => '')
+    if (!this.root) throw new Error(tr('No hay ningún proyecto abierto'))
+    this.allowed(resolve(this.root, file))
+    const safe = ['--literal-pathspecs', 'diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--ignore-submodules=all']
+    // A folder name would drag every file under it into the diff, secrets included.
+    const touched = (await this.git(...safe, '--relative', '--name-only', '-z', 'HEAD', '--', file).catch(() => '')).split('\0').filter(Boolean)
+    for (const name of touched) this.allowed(resolve(this.root, name))
+    const diff = await this.git(...safe, 'HEAD', '--', file).catch(() => '')
     return diff || `(no diff against HEAD for ${file}; it may be untracked)`
   }
 

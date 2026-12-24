@@ -18,6 +18,8 @@ const HISTORY_CHARS = 2000
 interface Turn {
   role: 'user' | 'assistant' | 'error'
   text: string
+  /** Files attached to the question: the only ones an answer may propose to change. */
+  files?: string[]
 }
 
 // Shown through tr() where they are rendered.
@@ -95,13 +97,14 @@ export function AIPanel({ url, selection, onConfigure }: { url: string; selectio
 
   const dispatch = (sent: string) => {
     const asked = question
+    const attached = picked
     setPayload(null)
     setQuestion('')
     say({ role: 'user', text: asked })
     setBusy(true)
     void services
       .askAi(sent)
-      .then((reply) => say({ role: 'assistant', text: reply }), (reason) => say({ role: 'error', text: errorText(reason) }))
+      .then((reply) => say({ role: 'assistant', text: reply, files: attached }), (reason) => say({ role: 'error', text: errorText(reason) }))
       .finally(() => setBusy(false))
   }
 
@@ -161,7 +164,7 @@ export function AIPanel({ url, selection, onConfigure }: { url: string; selectio
             ) : (
               <div key={i} className="mr-4 grid gap-2">
                 <p aria-label={tr("Respuesta")} className="rounded-lg bg-chrome px-3 py-2 whitespace-pre-wrap select-text">{turn.text}</p>
-                {parseProposals(turn.text).map((proposal, n) => (
+                {parseProposals(turn.text).filter((proposal) => turn.files?.includes(proposal.file)).map((proposal, n) => (
                   <Change key={`${i}-${n}`} proposal={proposal} />
                 ))}
               </div>

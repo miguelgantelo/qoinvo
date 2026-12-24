@@ -22,9 +22,12 @@ export function toFetch(request: Request): string {
   return `fetch(${JSON.stringify(request.url)}, ${JSON.stringify(init, null, 2)})`
 }
 
+/** A HAR gets attached to bug reports and shared, so session credentials never go in it. */
+const CREDENTIALS = /^(authorization|proxy-authorization|cookie|set-cookie|x-api-key|x-auth-token)$/i
+
 /** HAR 1.2, the format every browser and tool (Charles, WebPageTest…) can open. */
 export function toHar(entries: NetworkEntry[], version: string, now = new Date()): string {
-  const pairs = (headers: Record<string, string>) => Object.entries(headers).map(([name, value]) => ({ name, value }))
+  const pairs = (headers: Record<string, string>) => Object.entries(headers).map(([name, value]) => ({ name, value: CREDENTIALS.test(name) ? '[redacted]' : value }))
   const har = {
     log: {
       version: '1.2',

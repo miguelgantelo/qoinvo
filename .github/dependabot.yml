@@ -1,0 +1,13 @@
+version: 2
+updates:
+  # Electron ships Chromium: an old one is a browser with known holes.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: daily
+    allow:
+      - dependency-name: electron
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

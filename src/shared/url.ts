@@ -51,3 +51,6 @@ export function isLocalDevHost(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, '')
   return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host.endsWith('.localhost') || host.endsWith('.test')
 }
+
+/** True when every address a name resolved to is this machine. */
+export const allLoopback = (addresses: string[]): boolean => addresses.length > 0 && addresses.every((a) => a === '::1' || /^(::ffff:)?127\./.test(a))

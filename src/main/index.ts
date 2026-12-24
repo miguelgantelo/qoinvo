@@ -1,4 +1,5 @@
 /// <reference types="electron-vite/node" />
+import { lookup } from 'node:dns/promises'
 import { app, BrowserWindow, clipboard, safeStorage, dialog, ipcMain, Menu, nativeTheme, session, type MenuItemConstructorOptions } from 'electron'
 import { spawn } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -16,7 +17,7 @@ import { Downloads, History } from './browsing'
 import icon from '../../build/icon.png?asset'
 import { capture } from './capture'
 import { DEFAULT_COLORS, validColors, type Colors } from '../shared/colors'
-import { ENGINES, externalUrl, isLocalDevHost, searchTemplate, toURL, validTemplate } from '../shared/url'
+import { ENGINES, allLoopback, externalUrl, isLocalDevHost, searchTemplate, toURL, validTemplate } from '../shared/url'
 import { parseWorkspace } from '../shared/workspace'
 import { parseRelease } from '../shared/update'
 import { Devices } from './devices'
@@ -62,6 +63,15 @@ process.env['ELECTRON_DISABLE_SECURITY_WARNINGS'] = 'true'
 // with it Google serves the lighter flow for embedded browsers. So accounts.google.com sees the real identity.
 const ownUserAgent = app.userAgentFallback
 app.userAgentFallback = app.userAgentFallback.replace(/\s(qoinvo|Electron)\/\S+/gi, '')
+
+/** ".test" is only a convention: a hostile network can resolve it anywhere, so it must really point here. */
+async function trustedDevHost(url: string): Promise<boolean> {
+  if (!URL.canParse(url)) return false
+  const { hostname } = new URL(url)
+  if (!isLocalDevHost(hostname)) return false
+  if (!hostname.endsWith('.test')) return true
+  return lookup(hostname, { all: true }).then((found) => allLoopback(found.map((f) => f.address)), () => false)
+}
 
 const primary = app.requestSingleInstanceLock()
 if (!primary) app.quit()
@@ -114,6 +124,19 @@ app.whenReady().then(async () => {
     return ASKABLE[permission] !== undefined && decisions[`${origin.replace(/\/$/, '')} ${permission}`] === true
   })
 
+  // The AppImage launcher adds --no-sandbox when the system forbids user namespaces. Never go on without saying so.
+  if (app.isPackaged && process.platform === 'linux' && app.commandLine.hasSwitch('no-sandbox') && !process.env['DEVBROWSER_USER_DATA']) {
+    const { response } = await dialog.showMessageBox({
+      type: 'warning',
+      buttons: [tr('Salir'), tr('Abrir sin aislamiento')],
+      defaultId: 0,
+      cancelId: 0,
+      message: tr('Este sistema no permite aislar las páginas web'),
+      detail: tr('Sin aislamiento, una página maliciosa podría acceder a tus archivos. Usa la descarga .tar.gz o permite los espacios de nombres de usuario.')
+    })
+    if (response === 0) return app.quit()
+  }
+
   const window = new BrowserWindow({
     width: 1360,
     height: 860,
@@ -145,7 +168,8 @@ app.whenReady().then(async () => {
   const siteOf = (url: string): string | null => (/^https?:/.test(url) && URL.canParse(url) ? new URL(url).origin : null)
   const rememberZoom = (contents: Electron.WebContents | undefined): void => {
     const site = contents && siteOf(contents.getURL())
-    if (!contents || !site) return
+    // A private tab must leave no trace of the sites it visited.
+    if (!contents || !site || contents.session !== session.defaultSession) return
     const { [site]: _old, ...rest } = zoomLevels
     zoomLevels = contents.getZoomLevel() ? { ...rest, [site]: contents.getZoomLevel() } : rest
     store.set('zoom', zoomLevels)
@@ -203,7 +227,7 @@ app.whenReady().then(async () => {
   // Dev servers often use a self-signed certificate; accept those only for hosts that mean this machine.
   app.on('certificate-error', (event, _contents, url, _error, _certificate, callback) => {
     event.preventDefault()
-    callback(URL.canParse(url) && isLocalDevHost(new URL(url).hostname))
+    void trustedDevHost(url).then(callback)
   })
   app.on('session-created', (ses) => {
     guard(ses)
@@ -392,8 +416,18 @@ app.whenReady().then(async () => {
           { label: tr('Cerrar pestaña'), click: () => run({ type: 'close', id }) }
         ]).popup()
       }
-      case 'clearData':
+      case 'clearData': {
+        history.clear()
+        typed_.splice(0)
+        store.set('typed', typed_)
+        zoomLevels = {}
+        store.set('zoom', zoomLevels)
+        for (const key of Object.keys(decisions)) delete decisions[key]
+        store.set('permissions', decisions)
+        tabs.forget()
+        publish()
         return void Promise.all([session.defaultSession.clearStorageData(), session.defaultSession.clearCache()])
+      }
       case 'clearCache':
         return void contents?.session.clearCache().then(() => contents.reloadIgnoringCache())
       case 'reopen': return tabs.reopen()

@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -70,5 +71,60 @@ describe('writing to source', () => {
 
   it('does not write for stylesheets served from other machines', () => {
     expect(() => projects.previewCssEdit({ url: 'https://example.com/a.css', viteFile: '' }, { selector: '.card', media: '', changes: [['color', 'green']] })).toThrow(/este equipo/)
+  })
+})
+
+describe('a folder that came from somebody else', () => {
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' })
+  let marker: string
+
+  beforeEach(() => {
+    rmSync(join(dir, '.git'), { recursive: true })
+    git('init', '-q')
+    git('config', 'user.email', 'test@example.com')
+    git('config', 'user.name', 'test')
+    mkdirSync(join(dir, 'sub'))
+    writeFileSync(join(dir, 'sub', '.env'), 'TOKEN=a')
+    git('add', '-f', '.')
+    git('commit', '-qm', 'first')
+    writeFileSync(join(dir, 'sub', '.env'), 'TOKEN=b')
+    writeFileSync(join(dir, 'a.css'), '.card { color: black }')
+    marker = join(outside, 'ran')
+    const run = `touch ${marker}; cat`
+    git('config', 'core.fsmonitor', run)
+    git('config', 'diff.external', run)
+    git('config', 'diff.x.textconv', run)
+    git('config', 'filter.a=b.clean', run)
+    git('config', 'filter.a=b.required', 'true')
+    git('config', 'commit.gpgsign', 'true')
+    git('config', 'gpg.program', run)
+    writeFileSync(join(dir, '.gitattributes'), '*.css filter=a=b diff=x\n')
+    writeFileSync(join(dir, '.git', 'hooks', 'pre-commit'), `#!/bin/sh\ntouch ${marker}\n`, { mode: 0o755 })
+  })
+
+  it('does not run what its git config or hooks ask for', async () => {
+    expect((await projects.gitStatus())?.files.map((f) => f.path)).toContain('a.css')
+    expect(await projects.gitDiff('a.css')).toContain('+.card')
+    await projects.gitCommit(['a.css'], 'change').catch(() => {})
+    expect(existsSync(marker)).toBe(false)
+  })
+
+  it('does not show secrets or outside files through the diff', async () => {
+    await expect(projects.gitDiff('sub/.env')).rejects.toThrow(/secretos/)
+    await expect(projects.gitDiff('sub')).rejects.toThrow(/secretos/)
+    await expect(projects.gitDiff('../x')).rejects.toThrow(/fuera/)
+    expect(await projects.gitDiff(':/')).not.toContain('TOKEN')
+  })
+
+  it('refuses .git in any case and more secret files', () => {
+    writeFileSync(join(dir, '.git-credentials'), 'x')
+    writeFileSync(join(dir, 'id_ecdsa'), 'x')
+    writeFileSync(join(dir, 'credentials.ts'), 'x')
+    expect(() => projects.read('.git-credentials')).toThrow(/secretos/)
+    expect(() => projects.read('id_ecdsa')).toThrow(/secretos/)
+    expect(projects.read('credentials.ts')).toBe('x')
+    mkdirSync(join(dir, '.GIT'), { recursive: true })
+    writeFileSync(join(dir, '.GIT', 'x'), 'x')
+    expect(() => projects.read('.GIT/x')).toThrow(/internos de git/)
   })
 })

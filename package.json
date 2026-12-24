@@ -2,7 +2,7 @@
   "name": "qoinvo",
   "license": "MIT",
   "desktopName": "qoinvo.desktop",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "private": true,
   "type": "module",
   "main": "out/main/index.js",
@@ -22,7 +22,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "electron": "^45.6.1",
+    "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "lucide-react": "^1.89.0",
@@ -54,7 +54,8 @@
         "tar.gz"
       ],
       "icon": "build/icon.png",
-      "category": "Development"
+      "category": "Development",
+      "executableArgs": []
     },
     "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
     "win": {
@@ -91,6 +92,14 @@
       ],
       "icon": "build/icon.png",
       "category": "public.app-category.developer-tools"
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableCookieEncryption": true,
+      "onlyLoadAppFromAsar": true,
+      "enableEmbeddedAsarIntegrityValidation": true
     }
   },
   "description": "Navegador para desarrolladores web: dispositivos, inspector, depuración y VS Code",

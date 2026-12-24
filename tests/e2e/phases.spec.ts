@@ -196,11 +196,15 @@ test('assistant sends only the reviewed text and applies a change after approval
   await ui.getByRole('button', { name: 'Ajustes', exact: true }).click()
   await ui.getByRole('button', { name: 'Asistente de IA' }).click()
   const side = panel('Asistente de IA')
+  // Only an attached file can be changed by the answer.
+  await side.getByText('Archivos (0)').click()
+  await side.getByLabel('site.css').check()
+  await side.getByText('Archivos (1)').click()
   await side.getByLabel('Pregunta').fill('why red?')
   await side.getByRole('button', { name: 'Enviar', exact: true }).click()
   const payload = await side.getByLabel('Datos a enviar').inputValue()
   expect(payload).toContain('fixture warning')
-  expect(payload).not.toContain('.never')
+  expect(payload).toContain('File site.css')
   await side.getByRole('button', { name: `Enviar a ${site}` }).click()
   await side.getByRole('button', { name: 'Ver diferencias' }).click()
   expect(JSON.parse(sent).messages[1].content).toBe(payload)
@@ -209,12 +213,13 @@ test('assistant sends only the reviewed text and applies a change after approval
   await expect.poll(css).toContain('.never { color: blue }')
 })
 
-test('by default the assistant sends straight away and shows the reply in the chat', async () => {
+test('with the review turned off the assistant sends straight away, and ignores changes to files it was not given', async () => {
   await openProject()
   await ui.getByRole('button', { name: 'Ajustes', exact: true }).click()
   await ui.getByRole('combobox', { name: 'Proveedor' }).selectOption('openai')
   await ui.getByLabel('Modelo').fill('fake')
   await ui.getByLabel('URL base').fill(`http://${site}/v1`)
+  await ui.getByLabel('Revisar y editar el texto exacto antes de cada envío').uncheck()
   await ui.getByRole('button', { name: 'Guardar proveedor' }).click()
   await expect(ui.getByRole('status').filter({ hasText: 'Guardado' })).toBeVisible()
   await ui.getByRole('button', { name: 'Ajustes', exact: true }).click()
@@ -224,6 +229,7 @@ test('by default the assistant sends straight away and shows the reply in the ch
   await side.getByLabel('Pregunta').press('Enter')
   await expect(side.getByLabel('Datos a enviar')).toHaveCount(0)
   await expect(side.getByLabel('Respuesta')).toBeVisible()
+  await expect(side.getByRole('button', { name: 'Ver diferencias' })).toHaveCount(0)
   expect(JSON.parse(sent).messages[1].content).toContain('why red?')
 })
 

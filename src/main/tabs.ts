@@ -27,6 +27,8 @@ const MAX_HISTORY_ENTRIES = 30
 const MAX_PAGE_STATE = 20_000
 const ABORTED = -3
 const PRIVATE_PARTITION = 'qoinvo-private'
+const GESTURES = new Set(['mouseDown', 'mouseUp', 'keyDown', 'rawKeyDown', 'touchStart', 'touchEnd', 'gestureTap'])
+const GESTURE_MS = 5000
 const MAX_FAVICON_BYTES = 64 * 1024
 
 /** One sandboxed WebContentsView per tab; only the active one is visible. */
@@ -149,6 +151,13 @@ export class Tabs {
     const pinned = rest.filter((e) => e.pinned).length
     const at = entry.pinned ? Math.min(Math.max(to, 0), pinned) : Math.min(Math.max(to, pinned), rest.length)
     this.entries = [...rest.slice(0, at), entry, ...rest.slice(at)]
+    this.onChange()
+  }
+
+  /** Forgets where open and closed tabs have been. */
+  forget(): void {
+    this.closed = []
+    for (const { view } of this.entries) view.webContents.navigationHistory.clear()
     this.onChange()
   }
 
@@ -275,7 +284,15 @@ export class Tabs {
       if (isMainFrame && code !== ABORTED) this.update(entry, { url, error: description })
     })
     contents.on('zoom-changed', (_e, direction) => contents.setZoomLevel(contents.getZoomLevel() + (direction === 'in' ? 0.5 : -0.5)))
+    // A page may open one tab per click or key press, shortly after it: never on its own.
+    // ponytail: blocked popups are dropped silently; add an address-bar notice with "allow" if a site needs more.
+    let gesture = 0
+    contents.on('input-event', (_e, input) => {
+      if (GESTURES.has(input.type)) gesture = Date.now()
+    })
     contents.setWindowOpenHandler(({ url }) => {
+      if (Date.now() - gesture > GESTURE_MS) return { action: 'deny' }
+      gesture = 0
       // A popup from a private tab stays private; otherwise it would land in the normal profile.
       if (/^https?:/.test(url)) this.open(url, entry.private)
       return { action: 'deny' }

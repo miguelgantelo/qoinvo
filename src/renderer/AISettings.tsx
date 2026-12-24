@@ -4,8 +4,8 @@ import { tr } from '../shared/i18n'
 
 export const AI_SAVED = 'qoinvo:ai-saved'
 const REVIEW_KEY = 'ai-review'
-/** Off by default: the chips under the chat already show what is attached. */
-export const reviewBeforeSend = (): boolean => localStorage.getItem(REVIEW_KEY) === '1'
+/** On unless the user turns it off: page addresses and console errors can carry tokens and personal data. */
+export const reviewBeforeSend = (): boolean => localStorage.getItem(REVIEW_KEY) !== '0'
 const field = 'h-9 min-w-0 rounded-lg border border-line bg-chrome px-2 select-text'
 
 /** Provider, model and key of the assistant. Lives in Settings; the chat itself only reads the result. */

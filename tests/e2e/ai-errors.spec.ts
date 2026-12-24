@@ -40,6 +40,8 @@ for (const [name, reply, message] of cases) {
       const chat = ui.getByRole('complementary', { name: 'Asistente de IA' })
       await chat.getByLabel('Pregunta').fill('hola')
       await chat.getByLabel('Pregunta').press('Enter')
+      // Nothing leaves before the user has seen it.
+      await chat.getByRole('button', { name: /^Enviar a / }).click()
       await expect(chat.getByRole('alert')).toContainText(message, { timeout: 15000 })
       await expect(chat.getByRole('status')).toHaveCount(0)
       await expect(chat.getByLabel('Pregunta')).toBeEnabled()
